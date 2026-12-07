@@ -1,0 +1,32 @@
+<div class="container">
+  <a routerLink="/" class="back-link">← Back to Home</a>
+  <h1>Beer Taps</h1>
+
+  <div *ngIf="loading">Loading...</div>
+  <div *ngIf="error" class="error">{{ error }}</div>
+
+  <div *ngFor="let tap of taps" class="tap-card">
+    <div class="tap-info">
+      <span><strong>ID:</strong> {{ tap.id.substring(0,8) }}...</span>
+      <span><strong>Flow:</strong> {{ tap.flow_volume }} L/s</span>
+      <span class="status" [class.open]="tap.status === 'open'" [class.closed]="tap.status === 'close'">
+        {{ tap.status === 'open' ? '🔓 OPEN' : '🔒 CLOSED' }}
+      </span>
+      <span *ngIf="tap.status === 'open'" class="volume">
+        Poured: {{ (tap.currentVolume || 0).toFixed(3) }} L / 0.15 L
+      </span>
+    </div>
+
+    <div class="actions">
+      <button (click)="openTap(tap.id)">Open</button>
+      <button (click)="closeTap(tap.id)">Close</button>
+    </div>
+
+    <div *ngIf="tap.status === 'open'" class="progress-bar">
+      <div class="progress-fill"
+           [style.width.%]="((tap.currentVolume || 0) / 0.15) * 100"></div>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && taps.length === 0">No taps found.</div>
+</div>

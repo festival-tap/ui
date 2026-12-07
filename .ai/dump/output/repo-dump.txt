@@ -1,0 +1,3538 @@
+================================================================================
+REPOSITORY DUMP : ui
+GENERATED AT    : 2026-12-07T02:21:34Z
+INCLUDED FILES  : 65
+SKIPPED (LARGE) : 0
+SKIPPED (BINARY): 0
+MAX FILE BYTES  : 524288
+================================================================================
+
+FILE INDEX:
+  - .ai/dump/dump-code.sh
+  - .editorconfig
+  - .github/workflows/playwright.yml
+  - .gitignore
+  - .prettierrc
+  - .vscode/extensions.json
+  - .vscode/launch.json
+  - .vscode/mcp.json
+  - .vscode/tasks.json
+  - LICENSE
+  - README.md
+  - angular.json
+  - e2e/bar-page.spec.ts
+  - package.json
+  - pacts/README.md
+  - pacts/beer-tap-ui-beer-tap-backend.json
+  - playwright.config.ts
+  - proxy.conf.json
+  - src/app/admin/admin-dashboard/admin-dashboard.component.ts
+  - src/app/admin/admin-dashboard/admin-dashboard.spec.ts
+  - src/app/admin/login/login.component.ts
+  - src/app/admin/login/login.spec.ts
+  - src/app/app.component.css
+  - src/app/app.component.html
+  - src/app/app.component.spec.ts
+  - src/app/app.component.ts
+  - src/app/app.config.ts
+  - src/app/app.config.ts.bak
+  - src/app/app.routes.ts
+  - src/app/core/api.service.spec.ts
+  - src/app/core/api.service.ts
+  - src/app/core/auth-guard.spec.ts
+  - src/app/core/auth-guard.ts
+  - src/app/core/auth-interceptor.spec.ts
+  - src/app/core/auth-interceptor.ts
+  - src/app/core/auth.service.spec.ts
+  - src/app/core/auth.service.ts
+  - src/app/core/interceptors/tap-tracking.interceptor.ts
+  - src/app/core/pact/api.service.pact.spec.ts
+  - src/app/core/services/close-all-taps.service.ts
+  - src/app/core/services/open-tap-tracker.service.ts
+  - src/app/core/services/tracking-api.service.ts
+  - src/app/guards/can-deactivate-bar.guard.ts
+  - src/app/guards/can-deactivate-bar.guard.ts.bak
+  - src/app/landing/landing.component.ts
+  - src/app/public/tap-list/tap-list.component.ts
+  - src/app/public/tap-list/tap-list.css
+  - src/app/public/tap-list/tap-list.html
+  - src/app/public/tap-list/tap-list.spec.ts
+  - src/app/shared/confirm-modal/confirm-modal.component.ts
+  - src/app/shared/confirm-modal/confirm-modal.service.ts
+  - src/app/shared/footer/footer.css
+  - src/app/shared/footer/footer.html
+  - src/app/shared/footer/footer.spec.ts
+  - src/app/shared/footer/footer.ts
+  - src/app/shared/header/header.css
+  - src/app/shared/header/header.html
+  - src/app/shared/header/header.spec.ts
+  - src/app/shared/header/header.ts
+  - src/index.html
+  - src/main.ts
+  - src/styles.css
+  - tsconfig.app.json
+  - tsconfig.json
+  - tsconfig.spec.json
+
+--------------------------------------------------------------------------------
+FILE: .ai/dump/dump-code.sh
+--------------------------------------------------------------------------------
+#!/usr/bin/env bash
+# Place at .ai/dump/dump-code.sh
+# Usage: ./dump-code.sh [--stdout] [--max-bytes N] [--out FILE] [--include-lockfiles] [--include-ignored]
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+OUT_DIR="${SCRIPT_DIR}/output"
+OUT_FILE="${OUT_DIR}/repo-dump.txt"
+TO_STDOUT=false
+INCLUDE_LOCKFILES=false
+INCLUDE_IGNORED=false
+MAX_BYTES=$((512 * 1024)) # 512 KB per file default; 0 = unlimited
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --stdout)
+      TO_STDOUT=true
+      shift
+      ;;
+    --max-bytes)
+      [[ $# -ge 2 && "${2}" =~ ^[0-9]+$ ]] || {
+        echo "Error: --max-bytes requires a non-negative integer" >&2
+        exit 1
+      }
+      MAX_BYTES="$2"
+      shift 2
+      ;;
+    --out)
+      [[ $# -ge 2 && -n "${2}" ]] || {
+        echo "Error: --out requires a non-empty file path" >&2
+        exit 1
+      }
+      OUT_FILE="$2"
+      shift 2
+      ;;
+    --include-lockfiles)
+      INCLUDE_LOCKFILES=true
+      shift
+      ;;
+    --include-ignored)
+      INCLUDE_IGNORED=true
+      shift
+      ;;
+    -h|--help)
+      sed -n '2,4p' "$0"
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: $1" >&2
+      exit 1
+      ;;
+  esac
+done
+
+cd "${REPO_ROOT}"
+
+# Build, cache, IDE, and dump output directories at any depth.
+EXCLUDE_DIR_RE='(^|/)(\.git|target|\.idea|\.m2|node_modules|\.mvn/wrapper|dist|\.angular|\.cache|coverage|playwright-report|test-results|build|out)(/|$)|^\.ai/dump/output(/|$)'
+
+# Binaries, media, archives, logs, and OS junk.
+EXCLUDE_BASE_RE='(^|/)(Cargo\.lock|Gemfile\.lock|poetry\.lock|go\.sum|\.DS_Store)$|\.(jar|class|war|ear|png|jpe?g|gif|webp|ico|svg|woff2?|ttf|eot|pdf|zip|tar|gz|bz2|xz|7z|iml|ipr|iws|log|db|sqlite|bin|exe|dll|so|dylib)$'
+
+LOCKFILE_RE='(^|/)(package-lock\.json|yarn\.lock|pnpm-lock\.yaml|composer\.lock|flake\.lock)$'
+
+collect_files() {
+  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
+    if [[ "${INCLUDE_IGNORED}" == true ]]; then
+      git ls-files -z --cached --others
+    else
+      # Tracked + untracked non-ignored files (honours .gitignore).
+      git ls-files -z --cached --others --exclude-standard
+    fi
+  else
+    find . -type f -print0 | sed -z 's|^\./||'
+  fi
+}
+
+sort_nul_stream() {
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import sys
+data = sys.stdin.buffer.read()
+items = sorted({x for x in data.split(b"\x00") if x})
+sys.stdout.buffer.write(b"".join(x + b"\x00" for x in items))
+'
+  else
+    tr '\0' '\n' | LC_ALL=C sort -u | tr '\n' '\0'
+  fi
+}
+
+is_text_file() {
+  local f="$1"
+  # Empty files are valid text.
+  [[ ! -s "$f" ]] && return 0
+  if command -v python3 >/dev/null 2>&1; then
+    python3 -c '
+import sys
+with open(sys.argv[1], "rb") as fh:
+    sys.exit(1 if b"\x00" in fh.read() else 0)
+' "$f"
+  else
+    local nulls
+    nulls="$(LC_ALL=C tr -dc '\0' < "$f" | wc -c | tr -d '[:space:]')"
+    [[ "${nulls}" -eq 0 ]]
+  fi
+}
+
+file_size_bytes() {
+  local f="$1"
+  if stat -f%z "$f" >/dev/null 2>&1; then
+    stat -f%z "$f"
+  elif stat -c%s "$f" >/dev/null 2>&1; then
+    stat -c%s "$f"
+  else
+    wc -c < "$f" | tr -d '[:space:]'
+  fi
+}
+
+INCLUDED_FILES=()
+SKIPPED_LARGE=()
+SKIPPED_BINARY=()
+
+while IFS= read -r -d '' rel_path; do
+  [[ -z "${rel_path}" ]] && continue
+  # Use single brackets so regular files and symlinks pointing to files pass cleanly.
+  [ -f "${rel_path}" ] || continue
+  [[ "${rel_path}" =~ ${EXCLUDE_DIR_RE} ]] && continue
+  [[ "${rel_path}" =~ ${EXCLUDE_BASE_RE} ]] && continue
+
+  if [[ "${INCLUDE_LOCKFILES}" == false && "${rel_path}" =~ ${LOCKFILE_RE} ]]; then
+    continue
+  fi
+
+  if ! is_text_file "${rel_path}"; then
+    SKIPPED_BINARY+=("${rel_path}")
+    continue
+  fi
+
+  size=$(file_size_bytes "${rel_path}")
+  if [[ "${MAX_BYTES}" -gt 0 && "${size}" -gt "${MAX_BYTES}" ]]; then
+    SKIPPED_LARGE+=("${rel_path} (${size} bytes)")
+    continue
+  fi
+
+  INCLUDED_FILES+=("${rel_path}")
+done < <(collect_files | sort_nul_stream)
+
+dump_stream() {
+  local included_count=${#INCLUDED_FILES[@]}
+  local large_count=${#SKIPPED_LARGE[@]}
+  local binary_count=${#SKIPPED_BINARY[@]}
+
+  echo "================================================================================"
+  echo "REPOSITORY DUMP : $(basename "${REPO_ROOT}")"
+  echo "GENERATED AT    : $(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+  echo "INCLUDED FILES  : ${included_count}"
+  echo "SKIPPED (LARGE) : ${large_count}"
+  echo "SKIPPED (BINARY): ${binary_count}"
+  echo "MAX FILE BYTES  : ${MAX_BYTES}"
+  echo "================================================================================"
+  echo ""
+  echo "FILE INDEX:"
+  if [[ "${included_count}" -gt 0 ]]; then
+    for rel_path in "${INCLUDED_FILES[@]}"; do
+      echo "  - ${rel_path}"
+    done
+  fi
+
+  if [[ "${large_count}" -gt 0 ]]; then
+    echo ""
+    echo "SKIPPED (EXCEEDED --max-bytes):"
+    for item in "${SKIPPED_LARGE[@]}"; do
+      echo "  - ${item}"
+    done
+  fi
+
+  if [[ "${binary_count}" -gt 0 ]]; then
+    echo ""
+    echo "SKIPPED (BINARY / NUL BYTES):"
+    for item in "${SKIPPED_BINARY[@]}"; do
+      echo "  - ${item}"
+    done
+  fi
+  echo ""
+
+  if [[ "${included_count}" -gt 0 ]]; then
+    for rel_path in "${INCLUDED_FILES[@]}"; do
+      echo "--------------------------------------------------------------------------------"
+      echo "FILE: ${rel_path}"
+      echo "--------------------------------------------------------------------------------"
+      cat "${rel_path}"
+      echo ""
+      echo ""
+    done
+  fi
+}
+
+if [[ "${TO_STDOUT}" == true ]]; then
+  dump_stream
+else
+  # Avoid writing into a file that itself matches dump output.
+  mkdir -p "$(dirname "${OUT_FILE}")"
+  tmp_file="$(mktemp "$(dirname "${OUT_FILE}")/.repo-dump.XXXXXX")"
+  trap 'rm -f "${tmp_file}"' EXIT
+  dump_stream > "${tmp_file}"
+  mv "${tmp_file}" "${OUT_FILE}"
+  trap - EXIT
+  echo "Dumped ${#INCLUDED_FILES[@]} files to: ${OUT_FILE}"
+fi
+
+
+--------------------------------------------------------------------------------
+FILE: .editorconfig
+--------------------------------------------------------------------------------
+# Editor configuration, see https://editorconfig.org
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+indent_size = 2
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.ts]
+quote_type = single
+ij_typescript_use_double_quotes = false
+
+[*.md]
+max_line_length = off
+trim_trailing_whitespace = false
+
+
+--------------------------------------------------------------------------------
+FILE: .github/workflows/playwright.yml
+--------------------------------------------------------------------------------
+name: Playwright Tests
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+jobs:
+  test:
+    timeout-minutes: 60
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: lts/*
+    - name: Install dependencies
+      run: npm ci
+    - name: Install Playwright Browsers
+      run: npx playwright install --with-deps
+    - name: Run Playwright tests
+      run: npx playwright test
+    - uses: actions/upload-artifact@v4
+      if: ${{ !cancelled() }}
+      with:
+        name: playwright-report
+        path: playwright-report/
+        retention-days: 30
+
+
+--------------------------------------------------------------------------------
+FILE: .gitignore
+--------------------------------------------------------------------------------
+# See https://docs.github.com/get-started/getting-started-with-git/ignoring-files for more about ignoring files.
+
+# Compiled output
+/dist
+/tmp
+/out-tsc
+/bazel-out
+
+# Node
+/node_modules
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.project
+.classpath
+.c9/
+*.launch
+.settings/
+*.sublime-workspace
+
+# Visual Studio Code
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+!.vscode/mcp.json
+.history/*
+
+# Miscellaneous
+/.angular/cache
+.sass-cache/
+/connect.lock
+/coverage
+/libpeerconnection.log
+testem.log
+/typings
+__screenshots__/
+
+# System files
+.DS_Store
+Thumbs.db
+
+# Playwright
+node_modules/
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/playwright/.auth/
+
+
+--------------------------------------------------------------------------------
+FILE: .prettierrc
+--------------------------------------------------------------------------------
+{
+  "printWidth": 100,
+  "singleQuote": true,
+  "overrides": [
+    {
+      "files": "*.html",
+      "options": {
+        "parser": "angular"
+      }
+    }
+  ]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: .vscode/extensions.json
+--------------------------------------------------------------------------------
+{
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=827846
+  "recommendations": ["angular.ng-template"]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: .vscode/launch.json
+--------------------------------------------------------------------------------
+{
+  // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "ng serve",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "npm: start",
+      "url": "http://localhost:4200/"
+    },
+    {
+      "name": "ng test",
+      "type": "chrome",
+      "request": "launch",
+      "preLaunchTask": "npm: test",
+      "url": "http://localhost:9876/debug.html"
+    }
+  ]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: .vscode/mcp.json
+--------------------------------------------------------------------------------
+{
+  // For more information, visit: https://angular.dev/ai/mcp
+  "servers": {
+    "angular-cli": {
+      "command": "npx",
+      "args": ["-y", "@angular/cli", "mcp"]
+    }
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: .vscode/tasks.json
+--------------------------------------------------------------------------------
+{
+  // For more information, visit: https://go.microsoft.com/fwlink/?LinkId=733558
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "npm",
+      "script": "start",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": {
+            "regexp": "Changes detected"
+          },
+          "endsPattern": {
+            "regexp": "bundle generation (complete|failed)"
+          }
+        }
+      }
+    },
+    {
+      "type": "npm",
+      "script": "test",
+      "isBackground": true,
+      "problemMatcher": {
+        "owner": "typescript",
+        "pattern": "$tsc",
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": {
+            "regexp": "Changes detected"
+          },
+          "endsPattern": {
+            "regexp": "bundle generation (complete|failed)"
+          }
+        }
+      }
+    }
+  ]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: LICENSE
+--------------------------------------------------------------------------------
+                                 Apache License
+                           Version 2.0, January 2004
+                        http://www.apache.org/licenses/
+
+   TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION
+
+   1. Definitions.
+
+      "License" shall mean the terms and conditions for use, reproduction,
+      and distribution as defined by Sections 1 through 9 of this document.
+
+      "Licensor" shall mean the copyright owner or entity authorized by
+      the copyright owner that is granting the License.
+
+      "Legal Entity" shall mean the union of the acting entity and all
+      other entities that control, are controlled by, or are under common
+      control with that entity. For the purposes of this definition,
+      "control" means (i) the power, direct or indirect, to cause the
+      direction or management of such entity, whether by contract or
+      otherwise, or (ii) ownership of fifty percent (50%) or more of the
+      outstanding shares, or (iii) beneficial ownership of such entity.
+
+      "You" (or "Your") shall mean an individual or Legal Entity
+      exercising permissions granted by this License.
+
+      "Source" form shall mean the preferred form for making modifications,
+      including but not limited to software source code, documentation
+      source, and configuration files.
+
+      "Object" form shall mean any form resulting from mechanical
+      transformation or translation of a Source form, including but
+      not limited to compiled object code, generated documentation,
+      and conversions to other media types.
+
+      "Work" shall mean the work of authorship, whether in Source or
+      Object form, made available under the License, as indicated by a
+      copyright notice that is included in or attached to the work
+      (an example is provided in the Appendix below).
+
+      "Derivative Works" shall mean any work, whether in Source or Object
+      form, that is based on (or derived from) the Work and for which the
+      editorial revisions, annotations, elaborations, or other modifications
+      represent, as a whole, an original work of authorship. For the purposes
+      of this License, Derivative Works shall not include works that remain
+      separable from, or merely link (or bind by name) to the interfaces of,
+      the Work and Derivative Works thereof.
+
+      "Contribution" shall mean any work of authorship, including
+      the original version of the Work and any modifications or additions
+      to that Work or Derivative Works thereof, that is intentionally
+      submitted to Licensor for inclusion in the Work by the copyright owner
+      or by an individual or Legal Entity authorized to submit on behalf of
+      the copyright owner. For the purposes of this definition, "submitted"
+      means any form of electronic, verbal, or written communication sent
+      to the Licensor or its representatives, including but not limited to
+      communication on electronic mailing lists, source code control systems,
+      and issue tracking systems that are managed by, or on behalf of, the
+      Licensor for the purpose of discussing and improving the Work, but
+      excluding communication that is conspicuously marked or otherwise
+      designated in writing by the copyright owner as "Not a Contribution."
+
+      "Contributor" shall mean Licensor and any individual or Legal Entity
+      on behalf of whom a Contribution has been received by Licensor and
+      subsequently incorporated within the Work.
+
+   2. Grant of Copyright License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      copyright license to reproduce, prepare Derivative Works of,
+      publicly display, publicly perform, sublicense, and distribute the
+      Work and such Derivative Works in Source or Object form.
+
+   3. Grant of Patent License. Subject to the terms and conditions of
+      this License, each Contributor hereby grants to You a perpetual,
+      worldwide, non-exclusive, no-charge, royalty-free, irrevocable
+      (except as stated in this section) patent license to make, have made,
+      use, offer to sell, sell, import, and otherwise transfer the Work,
+      where such license applies only to those patent claims licensable
+      by such Contributor that are necessarily infringed by their
+      Contribution(s) alone or by combination of their Contribution(s)
+      with the Work to which such Contribution(s) was submitted. If You
+      institute patent litigation against any entity (including a
+      cross-claim or counterclaim in a lawsuit) alleging that the Work
+      or a Contribution incorporated within the Work constitutes direct
+      or contributory patent infringement, then any patent licenses
+      granted to You under this License for that Work shall terminate
+      as of the date such litigation is filed.
+
+   4. Redistribution. You may reproduce and distribute copies of the
+      Work or Derivative Works thereof in any medium, with or without
+      modifications, and in Source or Object form, provided that You
+      meet the following conditions:
+
+      (a) You must give any other recipients of the Work or
+          Derivative Works a copy of this License; and
+
+      (b) You must cause any modified files to carry prominent notices
+          stating that You changed the files; and
+
+      (c) You must retain, in the Source form of any Derivative Works
+          that You distribute, all copyright, patent, trademark, and
+          attribution notices from the Source form of the Work,
+          excluding those notices that do not pertain to any part of
+          the Derivative Works; and
+
+      (d) If the Work includes a "NOTICE" text file as part of its
+          distribution, then any Derivative Works that You distribute must
+          include a readable copy of the attribution notices contained
+          within such NOTICE file, excluding those notices that do not
+          pertain to any part of the Derivative Works, in at least one
+          of the following places: within a NOTICE text file distributed
+          as part of the Derivative Works; within the Source form or
+          documentation, if provided along with the Derivative Works; or,
+          within a display generated by the Derivative Works, if and
+          wherever such third-party notices normally appear. The contents
+          of the NOTICE file are for informational purposes only and
+          do not modify the License. You may add Your own attribution
+          notices within Derivative Works that You distribute, alongside
+          or as an addendum to the NOTICE text from the Work, provided
+          that such additional attribution notices cannot be construed
+          as modifying the License.
+
+      You may add Your own copyright statement to Your modifications and
+      may provide additional or different license terms and conditions
+      for use, reproduction, or distribution of Your modifications, or
+      for any such Derivative Works as a whole, provided Your use,
+      reproduction, and distribution of the Work otherwise complies with
+      the conditions stated in this License.
+
+   5. Submission of Contributions. Unless You explicitly state otherwise,
+      any Contribution intentionally submitted for inclusion in the Work
+      by You to the Licensor shall be under the terms and conditions of
+      this License, without any additional terms or conditions.
+      Notwithstanding the above, nothing herein shall supersede or modify
+      the terms of any separate license agreement you may have executed
+      with Licensor regarding such Contributions.
+
+   6. Trademarks. This License does not grant permission to use the trade
+      names, trademarks, service marks, or product names of the Licensor,
+      except as required for reasonable and customary use in describing the
+      origin of the Work and reproducing the content of the NOTICE file.
+
+   7. Disclaimer of Warranty. Unless required by applicable law or
+      agreed to in writing, Licensor provides the Work (and each
+      Contributor provides its Contributions) on an "AS IS" BASIS,
+      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or
+      implied, including, without limitation, any warranties or conditions
+      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A
+      PARTICULAR PURPOSE. You are solely responsible for determining the
+      appropriateness of using or redistributing the Work and assume any
+      risks associated with Your exercise of permissions under this License.
+
+   8. Limitation of Liability. In no event and under no legal theory,
+      whether in tort (including negligence), contract, or otherwise,
+      unless required by applicable law (such as deliberate and grossly
+      negligent acts) or agreed to in writing, shall any Contributor be
+      liable to You for damages, including any direct, indirect, special,
+      incidental, or consequential damages of any character arising as a
+      result of this License or out of the use or inability to use the
+      Work (including but not limited to damages for loss of goodwill,
+      work stoppage, computer failure or malfunction, or any and all
+      other commercial damages or losses), even if such Contributor
+      has been advised of the possibility of such damages.
+
+   9. Accepting Warranty or Additional Liability. While redistributing
+      the Work or Derivative Works thereof, You may choose to offer,
+      and charge a fee for, acceptance of support, warranty, indemnity,
+      or other liability obligations and/or rights consistent with this
+      License. However, in accepting such obligations, You may act only
+      on Your own behalf and on Your sole responsibility, not on behalf
+      of any other Contributor, and only if You agree to indemnify,
+      defend, and hold each Contributor harmless for any liability
+      incurred by, or claims asserted against, such Contributor by reason
+      of your accepting any such warranty or additional liability.
+
+   END OF TERMS AND CONDITIONS
+
+   APPENDIX: How to apply the Apache License to your work.
+
+      To apply the Apache License to your work, attach the following
+      boilerplate notice, with the fields enclosed by brackets "[]"
+      replaced with your own identifying information. (Don't include
+      the brackets!)  The text should be enclosed in the appropriate
+      comment syntax for the file format. We also recommend that a
+      file or class name and description of purpose be included on the
+      same "printed page" as the copyright notice for easier
+      identification within third-party archives.
+
+   Copyright [yyyy] [name of copyright owner]
+
+   Licensed under the Apache License, Version 2.0 (the "License");
+   you may not use this file except in compliance with the License.
+   You may obtain a copy of the License at
+
+       http://www.apache.org/licenses/LICENSE-2.0
+
+   Unless required by applicable law or agreed to in writing, software
+   distributed under the License is distributed on an "AS IS" BASIS,
+   WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+   See the License for the specific language governing permissions and
+   limitations under the License.
+
+
+--------------------------------------------------------------------------------
+FILE: README.md
+--------------------------------------------------------------------------------
+# BeerTapUi
+
+This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.6.
+
+## Development server
+
+To start a local development server, run:
+
+```bash
+ng serve
+```
+
+Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+
+## Code scaffolding
+
+Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+
+```bash
+ng generate component component-name
+```
+
+For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+
+```bash
+ng generate --help
+```
+
+## Building
+
+To build the project run:
+
+```bash
+ng build
+```
+
+This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+
+## Running unit tests
+
+To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+
+```bash
+ng test
+```
+
+## Running end-to-end tests
+
+For end-to-end (e2e) testing, run:
+
+```bash
+ng e2e
+```
+
+Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+
+## Additional Resources
+
+For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+
+
+--------------------------------------------------------------------------------
+FILE: angular.json
+--------------------------------------------------------------------------------
+{
+  "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
+  "version": 1,
+  "cli": {
+    "packageManager": "npm"
+  },
+  "newProjectRoot": "projects",
+  "projects": {
+    "beer-tap-ui": {
+      "projectType": "application",
+      "schematics": {},
+      "root": "",
+      "sourceRoot": "src",
+      "prefix": "app",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "browser": "src/main.ts",
+            "tsConfig": "tsconfig.app.json",
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "public"
+              }
+            ],
+            "styles": [
+              "src/styles.css",
+              "node_modules/bootstrap/dist/css/bootstrap.min.css"
+            ]
+          },
+          "configurations": {
+            "production": {
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "4kB",
+                  "maximumError": "8kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
+            "development": {
+              "optimization": false,
+              "extractLicenses": false,
+              "sourceMap": true
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "serve": {
+          "builder": "@angular-devkit/build-angular:dev-server",
+          "options": {
+            "buildTarget": "beer-tap-ui:build",
+            "proxyConfig": "proxy.conf.json",
+            "allowedHosts": ["linguist-presoak-seminar.ngrok-free.dev"]
+          },
+          "configurations": {
+            "production": {
+              "buildTarget": "beer-tap-ui:build:production"
+            }
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test"
+        }
+      }
+    }
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: e2e/bar-page.spec.ts
+--------------------------------------------------------------------------------
+/**
+ * ============================================================================
+ * FRONTEND E2E TEST SPEC – Bar Page (Public)
+ * ============================================================================
+ *
+ * PURPOSE:
+ *   Verify the core user interactions on the public bar page without requiring a backend.
+ *   All API responses are mocked using Playwright's `page.route()`.
+ *
+ * TESTS COVERED:
+ *   1. US-03: Open tap → auto‑close at 0.15L → volume resets
+ *   2. US-04: Close tap manually → spending report updates (via admin dashboard)
+ *   3. Navigation away with open tap → confirmation modal → closes taps
+ *
+ * HOW IT WORKS:
+ *   - A static build of the Angular app is served (SPA fallback enabled).
+ *   - Before each test, all API endpoints (/api/v1/dispenser, /status, /spending, /login)
+ *     are mocked to return predefined data.
+ *   - The browser navigates to /public, interacts with the UI, and asserts expected changes.
+ *
+ * DEPENDENCIES:
+ *   - Angular production build (generated by `npm run build`)
+ *   - Static server with SPA fallback (e.g., `npx serve -s`)
+ *   - Playwright (installed in the frontend directory)
+ *
+ * RUNNING THE TEST:
+ *   From project root: ./user-stories/acceptance-front/run-frontend-tests.sh
+ *
+ * NOTE:
+ *   No backend is required – all HTTP requests are intercepted and mocked.
+ * ============================================================================
+ */
+
+import { test, expect } from '@playwright/test';
+
+const BASE_URL = 'http://localhost:4200';
+
+// Mock data – consistent across all tests
+const MOCK_TAP_ID = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+const MOCK_SHORT_ID = MOCK_TAP_ID.substring(0, 8);
+const MOCK_FLOW_VOLUME = 0.064;
+
+test.describe('Bar Page - Static Build (Mocked API)', () => {
+  // --------------------------------------------------------------------------
+  // Setup: Mock all API endpoints before each test, then navigate to /public
+  // --------------------------------------------------------------------------
+  test.beforeEach(async ({ page }) => {
+    // Mock GET /api/v1/dispenser (list of taps)
+    await page.route('**/api/v1/dispenser', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify([{ id: MOCK_TAP_ID, flow_volume: MOCK_FLOW_VOLUME }]),
+      });
+    });
+
+    // Mock PUT /api/v1/dispenser/:id/status (open/close)
+    await page.route('**/api/v1/dispenser/*/status', async (route) => {
+      const body = route.request().postDataJSON();
+      if (body?.status === 'open' || body?.status === 'close') {
+        await route.fulfill({ status: 204 });
+      } else {
+        await route.fulfill({ status: 400 });
+      }
+    });
+
+    // Mock GET /api/v1/dispenser/:id/spending (spending report)
+    await page.route('**/api/v1/dispenser/*/spending', async (route) => {
+      await route.fulfill({
+        status: 200,
+        body: JSON.stringify({
+          amount: 1.23,
+          usages: [
+            {
+              opened_at: new Date().toISOString(),
+              closed_at: new Date().toISOString(),
+              flow_volume: 0.064,
+              total_spent: 1.23,
+            },
+          ],
+        }),
+      });
+    });
+
+    // Mock POST /api/v1/login (admin authentication) – not actually used in public bar,
+    // but included to prevent network errors if the app makes a call.
+    await page.route('**/api/v1/login', async (route) => {
+      await route.fulfill({ status: 200, body: 'OK' });
+    });
+
+    // Navigate to the bar page after mocks are set up
+    await page.goto(`${BASE_URL}/public`);
+  });
+
+  // ==========================================================================
+  // TEST: US-03 – Open tap → auto‑close at 0.15L → volume resets
+  // ==========================================================================
+  test('US-03: Open tap → auto‑close at 0.15L → volume resets', async ({ page }) => {
+    // Wait for the mocked tap card to appear
+    await page.waitForSelector(`.tap-card:has-text("${MOCK_SHORT_ID}")`, { state: 'visible' });
+    const tapCard = page.locator('.tap-card').first();
+
+    // Click "Open" button
+    await tapCard.getByRole('button', { name: 'Open' }).click();
+    await expect(tapCard.locator('.status.open')).toBeVisible();
+
+    // The frontend auto‑closes the tap after reaching 0.15 litres
+    await expect(tapCard.locator('.status.closed')).toBeVisible({ timeout: 20000 });
+
+    // The volume display should disappear after closing
+    await expect(tapCard.locator('.volume')).not.toBeVisible();
+  });
+
+  // ==========================================================================
+  // TEST: US-04 – Close tap manually → spending report updates
+  // ==========================================================================
+  test('US-04: Close tap manually → spending report updates', async ({ page }) => {
+    await page.waitForSelector(`.tap-card:has-text("${MOCK_SHORT_ID}")`, { state: 'visible' });
+    const tapCard = page.locator('.tap-card').first();
+
+    // Open tap
+    await tapCard.getByRole('button', { name: 'Open' }).click();
+    await expect(tapCard.locator('.status.open')).toBeVisible();
+    // Simulate pouring for 1 second (so the usage has positive duration)
+    await page.waitForTimeout(1000);
+    // Close manually
+    await tapCard.getByRole('button', { name: 'Close' }).click();
+    await expect(tapCard.locator('.status.closed')).toBeVisible();
+
+    // Go to admin login page
+    await page.goto(`${BASE_URL}/login`);
+    await page.fill('input[type="text"]', 'admin');
+    await page.fill('input[type="password"]', 'admax');
+    await page.click('button[type="submit"]');
+    await expect(page).toHaveURL(`${BASE_URL}/admin`);
+
+    // Find the tap row and view spending report
+    const tapRow = page.locator('.tap-item').filter({ hasText: MOCK_SHORT_ID });
+    await tapRow.getByRole('button', { name: 'View Spending' }).click();
+    await expect(page.locator('table')).toBeVisible();
+
+    // The mocked spending report returns exactly one usage (closed session)
+    await expect(page.locator('table tbody tr')).toHaveCount(1);
+  });
+
+  // ==========================================================================
+  // TEST: Navigation away with open tap → confirmation modal → closes taps
+  // ==========================================================================
+  test('Navigation away with open tap → confirm dialog appears → closes taps', async ({ page }) => {
+    await page.waitForSelector(`.tap-card:has-text("${MOCK_SHORT_ID}")`, { state: 'visible' });
+    const tapCard = page.locator('.tap-card').first();
+
+    // Open tap
+    await tapCard.getByRole('button', { name: 'Open' }).click();
+    await expect(tapCard.locator('.status.open')).toBeVisible();
+
+    // Click "Back to Home" link – should trigger the custom modal
+    const backLink = page.locator('a', { hasText: 'Back to Home' });
+    await backLink.click();
+
+    // Verify the custom confirmation modal appears
+    const dialog = page.locator('.modal-container');
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('You have open taps. Close them before leaving?');
+
+    // Confirm closing – this should close the tap and navigate
+    await dialog.getByRole('button', { name: 'Close & Leave' }).click();
+    await expect(page).toHaveURL(`${BASE_URL}/`);
+
+    // Return to the bar page and verify the tap is now closed
+    await page.goto(`${BASE_URL}/public`);
+    const reloadedTap = page.locator('.tap-card').first();
+    await expect(reloadedTap.locator('.status.closed')).toBeVisible();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: package.json
+--------------------------------------------------------------------------------
+{
+  "name": "beer-tap-ui",
+  "version": "0.0.0",
+  "scripts": {
+    "ng": "ng",
+    "start": "ng serve",
+    "build": "ng build",
+    "watch": "ng build --watch --configuration development",
+    "test": "ng test",
+    "pact": "ng test --include='**/*.pact.spec.ts' --no-watch"
+  },
+  "private": true,
+  "packageManager": "npm@11.11.0",
+  "dependencies": {
+    "@angular/common": "^21.2.0",
+    "@angular/compiler": "^21.2.0",
+    "@angular/core": "^21.2.0",
+    "@angular/forms": "^21.2.0",
+    "@angular/platform-browser": "^21.2.0",
+    "@angular/router": "^21.2.0",
+    "@pact-foundation/pact-core": "^20.0.0",
+    "bootstrap": "^5.3.8",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular-devkit/build-angular": "^21.2.14",
+    "@angular/build": "^21.2.6",
+    "@angular/cli": "^21.2.6",
+    "@angular/compiler-cli": "^21.2.0",
+    "@pact-foundation/pact": "^17.0.1",
+    "@playwright/test": "^1.61.0",
+    "@types/node": "^25.9.3",
+    "jsdom": "^28.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "~5.9.2",
+    "vitest": "^4.0.8"
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: pacts/README.md
+--------------------------------------------------------------------------------
+# Pact Contracts
+
+This directory contains the consumer-driven contract files generated by the **Pact** tests in the Angular frontend (`beer-tap-ui`).
+
+## What is this file?
+
+- `beer-tap-ui-beer-tap-backend.json` – the Pact contract that defines the expected interactions between the frontend (`beer-tap-ui`) and the backend (`beer-tap-backend`).
+
+## Why is it here?
+
+- The contract is generated by the consumer tests (Pact V3) and serves as the **single source of truth** for the API contract.
+- It is **committed to version control** so that the backend provider verification tests (using `pact-jvm-provider-spring`) can pull the contract and verify that the backend implementation complies with it.
+
+## How is it generated?
+
+- Run the Pact consumer tests in the frontend:
+  ```bash
+  cd frontend/beer-tap-ui
+  npm run pact
+
+
+--------------------------------------------------------------------------------
+FILE: pacts/beer-tap-ui-beer-tap-backend.json
+--------------------------------------------------------------------------------
+{
+  "consumer": {
+    "name": "beer-tap-ui"
+  },
+  "interactions": [
+    {
+      "description": "a request for all dispensers",
+      "providerStates": [
+        {
+          "name": "there are existing dispensers"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Basic YWRtaW46YWRtYXg="
+        },
+        "method": "GET",
+        "path": "/api/v1/dispenser"
+      },
+      "response": {
+        "body": [
+          {
+            "flow_volume": 0.064,
+            "id": "123e4567-e89b-12d3-a456-426614174000"
+          }
+        ],
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$[*].flow_volume": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$[*].id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request for spending report",
+      "providerStates": [
+        {
+          "name": "a tap has usage history"
+        }
+      ],
+      "request": {
+        "headers": {
+          "Authorization": "Basic YWRtaW46YWRtYXg="
+        },
+        "method": "GET",
+        "path": "/api/v1/dispenser/123e4567-e89b-12d3-a456-426614174000/spending"
+      },
+      "response": {
+        "body": {
+          "amount": 12.25,
+          "usages": [
+            {
+              "closed_at": "2026-01-01T00:05:00.000Z",
+              "flow_volume": 0.064,
+              "opened_at": "2026-01-01T00:00:00.000Z",
+              "total_spent": 3.92
+            }
+          ]
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.amount": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.usages": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type",
+                  "min": 1
+                }
+              ]
+            },
+            "$.usages[*].closed_at": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d+Z"
+                }
+              ]
+            },
+            "$.usages[*].flow_volume": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.usages[*].opened_at": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d+Z"
+                }
+              ]
+            },
+            "$.usages[*].total_spent": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            }
+          }
+        },
+        "status": 200
+      }
+    },
+    {
+      "description": "a request to create a dispenser",
+      "providerStates": [
+        {
+          "name": "no existing dispensers"
+        }
+      ],
+      "request": {
+        "body": {
+          "flow_volume": 0.064
+        },
+        "headers": {
+          "Authorization": "Basic YWRtaW46YWRtYXg=",
+          "Content-Type": "application/json"
+        },
+        "method": "POST",
+        "path": "/api/v1/dispenser"
+      },
+      "response": {
+        "body": {
+          "flow_volume": 0.064,
+          "id": "456e7890-abcd-1234-efgh-5678ijkl9012"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "matchingRules": {
+          "body": {
+            "$.flow_volume": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "decimal"
+                }
+              ]
+            },
+            "$.id": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "type"
+                }
+              ]
+            }
+          }
+        },
+        "status": 201
+      }
+    },
+    {
+      "description": "a request to open a tap",
+      "providerStates": [
+        {
+          "name": "a tap is closed"
+        }
+      ],
+      "request": {
+        "body": {
+          "status": "open",
+          "updated_at": "2026-01-01T00:00:00Z"
+        },
+        "headers": {
+          "Content-Type": "application/json"
+        },
+        "method": "PUT",
+        "path": "/api/v1/dispenser/123e4567-e89b-12d3-a456-426614174000/status"
+      },
+      "response": {
+        "status": 204
+      }
+    }
+  ],
+  "metadata": {
+    "pact-js": {
+      "version": "17.0.1"
+    },
+    "pactRust": {
+      "ffi": "0.5.4",
+      "models": "1.3.11"
+    },
+    "pactSpecification": {
+      "version": "3.0.0"
+    }
+  },
+  "provider": {
+    "name": "beer-tap-backend"
+  }
+}
+
+--------------------------------------------------------------------------------
+FILE: playwright.config.ts
+--------------------------------------------------------------------------------
+import { defineConfig, devices } from '@playwright/test';
+
+/**
+ * Read environment variables from file.
+ * https://github.com/motdotla/dotenv
+ */
+// import dotenv from 'dotenv';
+// import path from 'path';
+// dotenv.config({ path: path.resolve(__dirname, '.env') });
+
+/**
+ * See https://playwright.dev/docs/test-configuration.
+ */
+export default defineConfig({
+  testDir: './e2e',
+  /* Run tests in files in parallel */
+  fullyParallel: true,
+  /* Fail the build on CI if you accidentally left test.only in the source code. */
+  forbidOnly: !!process.env.CI,
+  /* Retry on CI only */
+  retries: process.env.CI ? 2 : 0,
+  /* Opt out of parallel tests on CI. */
+  workers: process.env.CI ? 1 : undefined,
+  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
+  reporter: 'html',
+  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
+  use: {
+    /* Base URL to use in actions like `await page.goto('')`. */
+    // baseURL: 'http://localhost:3000',
+
+    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
+    trace: 'on-first-retry',
+  },
+
+  /* Configure projects for major browsers */
+  projects: [
+    {
+      name: 'chromium',
+      use: { ...devices['Desktop Chrome'] },
+    },
+
+    {
+      name: 'firefox',
+      use: { ...devices['Desktop Firefox'] },
+    },
+
+    {
+      name: 'webkit',
+      use: { ...devices['Desktop Safari'] },
+    },
+
+    /* Test against mobile viewports. */
+    // {
+    //   name: 'Mobile Chrome',
+    //   use: { ...devices['Pixel 5'] },
+    // },
+    // {
+    //   name: 'Mobile Safari',
+    //   use: { ...devices['iPhone 12'] },
+    // },
+
+    /* Test against branded browsers. */
+    // {
+    //   name: 'Microsoft Edge',
+    //   use: { ...devices['Desktop Edge'], channel: 'msedge' },
+    // },
+    // {
+    //   name: 'Google Chrome',
+    //   use: { ...devices['Desktop Chrome'], channel: 'chrome' },
+    // },
+  ],
+
+  /* Run your local dev server before starting the tests */
+  // webServer: {
+  //   command: 'npm run start',
+  //   url: 'http://localhost:3000',
+  //   reuseExistingServer: !process.env.CI,
+  // },
+});
+
+
+--------------------------------------------------------------------------------
+FILE: proxy.conf.json
+--------------------------------------------------------------------------------
+{
+  "/api": {
+    "target": "http://localhost:8080",
+    "secure": false,
+    "changeOrigin": true,
+    "logLevel": "debug"
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/admin/admin-dashboard/admin-dashboard.component.ts
+--------------------------------------------------------------------------------
+import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
+import { ApiService, Tap, SpendingReport } from '../../core/api.service';
+import { AuthService } from '../../core/auth.service';
+import { Router } from '@angular/router';
+
+@Component({
+  selector: 'app-admin-dashboard',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <div class="dashboard">
+      <div class="top-bar">
+        <a routerLink="/" class="back-link">← Back to Home</a>
+        <button (click)="logout()">Logout</button>
+      </div>
+      <h1>Admin Dashboard</h1>
+      <hr />
+      <h2>Create New Tap</h2>
+      <div>
+        <label>Flow volume (L/s):</label>
+        <input type="number" step="0.001" [(ngModel)]="newFlowVolume" />
+        <button (click)="createTap()">Create</button>
+      </div>
+      <hr />
+      <h2>Existing Taps</h2>
+      <div *ngIf="loadingTaps">Loading taps...</div>
+      <div *ngFor="let tap of taps" class="tap-item">
+        <span>Tap {{ tap.id.substring(0, 8) }}... (flow: {{ tap.flow_volume }} L/s)</span>
+        <button (click)="viewSpending(tap.id)">View Spending</button>
+      </div>
+      <div *ngIf="!loadingTaps && taps.length === 0">No taps found. Create one above.</div>
+      <div *ngIf="selectedReport">
+        <h3>Spending Report for Tap {{ selectedTapId.substring(0, 8) }}...</h3>
+        <p>Total amount: {{ selectedReport.amount | currency: 'EUR' }}</p>
+        <table border="1">
+          <thead>
+            <tr>
+              <th>Opened</th>
+              <th>Closed</th>
+              <th>Volume (L)</th>
+              <th>Spent</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let usage of selectedReport.usages">
+              <td>{{ usage.opened_at | date: 'short' }}</td>
+              <td>{{ usage.closed_at | date: 'short' }}</td>
+              <td>{{ usage.flow_volume | number: '1.6-6' }}</td>
+              <td>{{ usage.total_spent | currency: 'EUR' }}</td>
+            </tr>
+          </tbody>
+        </table>
+        <button (click)="selectedReport = null">Close</button>
+      </div>
+    </div>
+  `,
+  styles: [
+    `
+      .dashboard {
+        padding: 20px;
+      }
+      .top-bar {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 20px;
+      }
+      .back-link {
+        color: #007bff;
+        text-decoration: none;
+      }
+      .tap-item {
+        margin: 10px 0;
+      }
+      button {
+        margin-left: 10px;
+      }
+      table {
+        border-collapse: collapse;
+        margin-top: 10px;
+      }
+      th,
+      td {
+        padding: 5px 10px;
+      }
+    `,
+  ],
+})
+export class AdminDashboardComponent implements OnInit {
+  taps: Tap[] = [];
+  newFlowVolume = 0.064;
+  loadingTaps = true;
+  selectedReport: SpendingReport | null = null;
+  selectedTapId = '';
+
+  constructor(
+    private api: ApiService,
+    private auth: AuthService,
+    private router: Router,
+    private cdr: ChangeDetectorRef,
+  ) {}
+
+  ngOnInit(): void {
+    this.loadTaps();
+  }
+
+  loadTaps(): void {
+    this.loadingTaps = true;
+    this.api.getTaps().subscribe({
+      next: (data) => {
+        this.taps = data;
+        this.loadingTaps = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Error loading taps:', err);
+        alert('Failed to load taps');
+        this.loadingTaps = false;
+        this.cdr.detectChanges();
+      },
+    });
+  }
+
+  createTap(): void {
+    if (this.newFlowVolume <= 0) {
+      alert('Flow volume must be positive');
+      return;
+    }
+    this.api.createTap(this.newFlowVolume).subscribe({
+      next: () => {
+        this.loadTaps();
+        this.newFlowVolume = 0.064;
+      },
+      error: (err) => {
+        console.error('Create tap error:', err);
+        alert('Failed to create tap');
+      },
+    });
+  }
+
+  viewSpending(tapId: string): void {
+    this.selectedTapId = tapId;
+    this.api.getSpending(tapId).subscribe({
+      next: (report) => {
+        this.selectedReport = report;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error('Spending error:', err);
+        alert('Failed to load spending report');
+      },
+    });
+  }
+
+  logout(): void {
+    this.auth.logout();
+    this.router.navigate(['/']);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/admin/admin-dashboard/admin-dashboard.spec.ts
+--------------------------------------------------------------------------------
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { AdminDashboardComponent } from './admin-dashboard.component';
+
+describe('AdminDashboard', () => {
+  let component: AdminDashboardComponent;
+  let fixture: ComponentFixture<AdminDashboardComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AdminDashboardComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(AdminDashboardComponent);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/admin/login/login.component.ts
+--------------------------------------------------------------------------------
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import { Router, RouterLink } from '@angular/router';
+import { AuthService } from '../../core/auth.service';
+
+@Component({
+  selector: 'app-login',
+  standalone: true,
+  imports: [CommonModule, FormsModule, RouterLink],
+  template: `
+    <div class="login-container">
+      <a routerLink="/" class="back-link">← Back to Home</a>
+      <h2>Admin Login</h2>
+      <div *ngIf="error" class="error">{{ error }}</div>
+      <form (ngSubmit)="login()">
+        <div><label>Username:</label><input type="text" [(ngModel)]="username" name="username" required></div>
+        <div><label>Password:</label><input type="password" [(ngModel)]="password" name="password" required></div>
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  `,
+  styles: [`
+    .login-container { max-width: 300px; margin: 50px auto; padding: 20px; border: 1px solid #ccc; border-radius: 5px; }
+    .back-link { display: block; margin-bottom: 20px; color: #007bff; text-decoration: none; }
+    .error { color: red; margin-bottom: 10px; }
+    div { margin-bottom: 10px; }
+    label { display: inline-block; width: 80px; }
+    button { width: 100%; }
+  `]
+})
+export class LoginComponent {
+  username = '';
+  password = '';
+  error = '';
+  constructor(private auth: AuthService, private router: Router) {}
+  login(): void {
+    if (this.auth.login(this.username, this.password)) this.router.navigate(['/admin']);
+    else this.error = 'Invalid credentials';
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/admin/login/login.spec.ts
+--------------------------------------------------------------------------------
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { LoginComponent } from './login.component';
+
+describe('Login', () => {
+  let component: LoginComponent;
+  let fixture: ComponentFixture<LoginComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [LoginComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(LoginComponent);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.component.css
+--------------------------------------------------------------------------------
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.component.html
+--------------------------------------------------------------------------------
+<router-outlet></router-outlet>
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.component.spec.ts
+--------------------------------------------------------------------------------
+import { TestBed } from '@angular/core/testing';
+import { AppComponent } from './app.component';
+
+describe('App', () => {
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [AppComponent],
+    }).compileComponents();
+  });
+
+  it('should create the app', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const app = fixture.componentInstance;
+    expect(app).toBeTruthy();
+  });
+
+  it('should render title', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    await fixture.whenStable();
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.querySelector('h1')?.textContent).toContain('Hello, beer-tap-ui');
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.component.ts
+--------------------------------------------------------------------------------
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+import { Header } from './shared/header/header';
+import { Footer } from './shared/footer/footer';
+
+@Component({
+  selector: 'app-root',
+  standalone: true,
+  imports: [RouterOutlet, Header, Footer],
+  template: `
+    <app-header></app-header>
+    <main>
+      <router-outlet></router-outlet>
+    </main>
+    <app-footer></app-footer>
+  `,
+  styles: [`
+    main {
+      flex: 1;
+      padding: 2rem 1rem;
+    }
+  `]
+})
+export class AppComponent {
+  title = 'beer-tap-ui';
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.config.ts
+--------------------------------------------------------------------------------
+import { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { routes } from './app.routes';
+import { AuthInterceptor } from './core/auth-interceptor';
+import { TapTrackingInterceptor } from './core/interceptors/tap-tracking.interceptor';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideHttpClient(withInterceptorsFromDi()),
+    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true },
+    { provide: HTTP_INTERCEPTORS, useClass: TapTrackingInterceptor, multi: true },
+  ],
+};
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.config.ts.bak
+--------------------------------------------------------------------------------
+import { ApplicationConfig } from '@angular/core';
+import { provideRouter } from '@angular/router';
+import { provideHttpClient, withInterceptorsFromDi, HTTP_INTERCEPTORS } from '@angular/common/http';
+import { ApiService } from './core/api.service';
+import { TrackingApiService } from './core/services/tracking-api.service';
+import { routes } from './app.routes';
+import { AuthInterceptor } from './core/auth-interceptor';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideRouter(routes),
+    provideHttpClient(withInterceptorsFromDi()),
+    { provide: ApiService, useClass: TrackingApiService },
+    { provide: HTTP_INTERCEPTORS, useClass: AuthInterceptor, multi: true }
+  ]
+};
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/app.routes.ts
+--------------------------------------------------------------------------------
+import { Routes } from '@angular/router';
+import { authGuard } from './core/auth-guard';
+import { canDeactivateBar } from './guards/can-deactivate-bar.guard';
+
+export const routes: Routes = [
+  { path: '', loadComponent: () => import('./landing/landing.component').then(m => m.LandingComponent) },
+  { path: 'public', loadComponent: () => import('./public/tap-list/tap-list.component').then(m => m.TapListComponent), canDeactivate: [canDeactivateBar] },
+  { path: 'login', loadComponent: () => import('./admin/login/login.component').then(m => m.LoginComponent) },
+  { path: 'admin', loadComponent: () => import('./admin/admin-dashboard/admin-dashboard.component').then(m => m.AdminDashboardComponent), canActivate: [authGuard] },
+  { path: '**', redirectTo: '' }
+];
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/api.service.spec.ts
+--------------------------------------------------------------------------------
+import { TestBed } from '@angular/core/testing';
+
+import { ApiService } from './api.service';
+
+describe('Api', () => {
+  let service: ApiService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(ApiService);
+  });
+
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/api.service.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable } from 'rxjs';
+
+export interface Tap {
+  id: string;
+  flow_volume: number;
+}
+
+export interface Usage {
+  opened_at: string;
+  closed_at: string | null;
+  flow_volume: number;
+  total_spent: number;
+}
+
+export interface SpendingReport {
+  amount: number;
+  usages: Usage[];
+}
+
+@Injectable({ providedIn: 'root' })
+export class ApiService {
+  private baseUrl = '/api/v1';
+
+  constructor(private http: HttpClient) {}
+
+  getTaps(): Observable<Tap[]> {
+    return this.http.get<Tap[]>(`${this.baseUrl}/dispenser`);
+  }
+
+  openTap(tapId: string, timestamp: string): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/dispenser/${tapId}/status`, {
+      status: 'open',
+      updated_at: timestamp
+    });
+  }
+
+  closeTap(tapId: string, timestamp: string): Observable<void> {
+    return this.http.put<void>(`${this.baseUrl}/dispenser/${tapId}/status`, {
+      status: 'close',
+      updated_at: timestamp
+    });
+  }
+
+  createTap(flowVolume: number): Observable<Tap> {
+    return this.http.post<Tap>(`${this.baseUrl}/dispenser`, { flow_volume: flowVolume });
+  }
+
+  getSpending(tapId: string): Observable<SpendingReport> {
+    return this.http.get<SpendingReport>(`${this.baseUrl}/dispenser/${tapId}/spending`);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth-guard.spec.ts
+--------------------------------------------------------------------------------
+import { TestBed } from '@angular/core/testing';
+import { CanActivateFn } from '@angular/router';
+
+import { authGuard } from './auth-guard';
+
+describe('authGuard', () => {
+  const executeGuard: CanActivateFn = (...guardParameters) =>
+    TestBed.runInInjectionContext(() => authGuard(...guardParameters));
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+  });
+
+  it('should be created', () => {
+    expect(executeGuard).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth-guard.ts
+--------------------------------------------------------------------------------
+import { inject } from '@angular/core';
+import { CanActivateFn, Router } from '@angular/router';
+import { AuthService } from './auth.service';
+
+export const authGuard: CanActivateFn = (route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+
+  if (auth.isLoggedIn()) {
+    return true;
+  } else {
+    router.navigate(['/login']);
+    return false;
+  }
+};
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth-interceptor.spec.ts
+--------------------------------------------------------------------------------
+import { TestBed } from '@angular/core/testing';
+import { AuthInterceptor } from './auth-interceptor';
+import { AuthService } from './auth.service';
+
+describe('AuthInterceptor', () => {
+  let interceptor: AuthInterceptor;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [AuthService],
+    });
+    const authService = TestBed.inject(AuthService);
+    interceptor = new AuthInterceptor(authService);
+  });
+
+  it('should be created', () => {
+    expect(interceptor).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth-interceptor.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { AuthService } from './auth.service';
+
+@Injectable()
+export class AuthInterceptor implements HttpInterceptor {
+  constructor(private auth: AuthService) {}
+
+  intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    const authHeader = this.auth.getAuthHeader();
+    if (authHeader) {
+      req = req.clone({ setHeaders: authHeader });
+    }
+    return next.handle(req);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth.service.spec.ts
+--------------------------------------------------------------------------------
+import { TestBed } from '@angular/core/testing';
+
+import { AuthService } from './auth.service';
+
+describe('Auth', () => {
+  let service: AuthService;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({});
+    service = TestBed.inject(AuthService);
+  });
+
+  it('should be created', () => {
+    expect(service).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/auth.service.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Observable, of } from 'rxjs';
+import { catchError, tap } from 'rxjs/operators';
+
+@Injectable({ providedIn: 'root' })
+export class AuthService {
+  private readonly ADMIN_USER = 'admin';
+  private readonly ADMIN_PASS = 'admax';
+  private readonly STORAGE_KEY = 'tap_auth';
+
+  constructor(private http: HttpClient) {}
+
+  login(username: string, password: string): boolean {
+    if (username === this.ADMIN_USER && password === this.ADMIN_PASS) {
+      const auth = btoa(`${username}:${password}`);
+      localStorage.setItem(this.STORAGE_KEY, auth);
+      return true;
+    }
+    return false;
+  }
+
+  logout(): void {
+    localStorage.removeItem(this.STORAGE_KEY);
+  }
+
+  getAuthHeader(): { Authorization: string } | null {
+    const auth = localStorage.getItem(this.STORAGE_KEY);
+    if (auth) {
+      return { Authorization: `Basic ${auth}` };
+    }
+    return null;
+  }
+
+  isLoggedIn(): boolean {
+    return !!localStorage.getItem(this.STORAGE_KEY);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/interceptors/tap-tracking.interceptor.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { HttpInterceptor, HttpRequest, HttpHandler, HttpEvent } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { tap } from 'rxjs/operators';
+import { OpenTapTrackerService } from '../services/open-tap-tracker.service';
+
+@Injectable()
+export class TapTrackingInterceptor implements HttpInterceptor {
+  constructor(private tracker: OpenTapTrackerService) {}
+
+  intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    // Only track PUT requests to /api/v1/dispenser/*/status
+    const urlMatch = req.url.match(/\/api\/v1\/dispenser\/([^/]+)\/status/);
+    if (req.method === 'PUT' && urlMatch) {
+      const tapId = urlMatch[1];
+      const body = req.body;
+      if (body && body.status === 'open') {
+        // When open request is sent, we add to tracker optimistically.
+        // To be accurate, we should wait for success response.
+        return next.handle(req).pipe(
+          tap({
+            next: () => this.tracker.addTapId(tapId),
+            error: () => {} // Do nothing on failure
+          })
+        );
+      } else if (body && body.status === 'close') {
+        return next.handle(req).pipe(
+          tap({
+            next: () => this.tracker.removeTapId(tapId),
+            error: () => {}
+          })
+        );
+      }
+    }
+    return next.handle(req);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/pact/api.service.pact.spec.ts
+--------------------------------------------------------------------------------
+/**
+ * =====================================================================
+ * PACT CONSUMER TEST FOR ANGULAR APISERVICE – SPECIFICATION
+ * =====================================================================
+ *
+ * Migrated from the legacy `Pact` (V2) class to `PactV3`, matching the
+ * consumer API pact-js currently documents and pact-core v19/20 expects.
+ *
+ * Key differences from the V2 version:
+ *  - No global beforeAll/afterAll mock-server lifecycle. PactV3 spins up
+ *    a mock server per interaction via executeTest(), on a dynamically
+ *    assigned port — so it can no longer be hardcoded to localhost:1234.
+ *  - Interactions are built with the fluent
+ *    .given().uponReceiving().withRequest().willRespondWith() chain
+ *    instead of a single addInteraction({...}) object literal.
+ *  - The Angular HTTP interceptor now redirects '/api' requests to
+ *    mockServer.url, which changes per test.
+ * =====================================================================
+ */
+
+import * as path from 'path';
+import { PactV3, MatchersV3 } from '@pact-foundation/pact';
+import { TestBed } from '@angular/core/testing';
+import {
+  HttpClientModule,
+  HTTP_INTERCEPTORS,
+  HttpInterceptor,
+  HttpRequest,
+  HttpHandler,
+  HttpEvent,
+} from '@angular/common/http';
+import { ApiService } from '../api.service';
+import { lastValueFrom } from 'rxjs';
+import { Observable } from 'rxjs';
+import { Injectable } from '@angular/core';
+
+const { eachLike, string, decimal, regex } = MatchersV3;
+
+// Interceptor factory: needs the mock server's URL, which PactV3 assigns
+// per executeTest() call rather than at a fixed port.
+function createPactInterceptor(baseUrl: string) {
+  @Injectable()
+  class PactBaseUrlInterceptor implements HttpInterceptor {
+    intercept(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+      if (req.url.startsWith('/api')) {
+        const newUrl = `${baseUrl}${req.url}`;
+        const authedReq = req.clone({
+          url: newUrl,
+          setHeaders: { Authorization: 'Basic YWRtaW46YWRtYXg=' },
+        });
+        return next.handle(authedReq);
+      }
+      return next.handle(req);
+    }
+  }
+  return PactBaseUrlInterceptor;
+}
+
+function configureApiService(baseUrl: string): ApiService {
+  TestBed.configureTestingModule({
+    imports: [HttpClientModule],
+    providers: [
+      ApiService,
+      {
+        provide: HTTP_INTERCEPTORS,
+        useClass: createPactInterceptor(baseUrl),
+        multi: true,
+      },
+    ],
+  });
+  return TestBed.inject(ApiService);
+}
+
+const provider = new PactV3({
+  consumer: 'beer-tap-ui',
+  provider: 'beer-tap-backend',
+  dir: path.resolve(process.cwd(), 'pacts'),
+  logLevel: 'info',
+});
+
+describe('ApiService Pact Tests', () => {
+  // ================================================================
+  // Test Case: GET /dispenser – list all dispensers
+  // ================================================================
+  it('should list dispensers', () => {
+    provider
+      .given('there are existing dispensers')
+      .uponReceiving('a request for all dispensers')
+      .withRequest({
+        method: 'GET',
+        path: '/api/v1/dispenser',
+        headers: { Authorization: 'Basic YWRtaW46YWRtYXg=' },
+      })
+      .willRespondWith({
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: eachLike({
+          id: string('123e4567-e89b-12d3-a456-426614174000'),
+          flow_volume: decimal(0.064),
+        }),
+      });
+
+    return provider.executeTest(async (mockServer) => {
+      const service = configureApiService(mockServer.url);
+      const taps = await lastValueFrom(service.getTaps());
+      expect(taps.length).toBeGreaterThan(0);
+    });
+  });
+
+  // ================================================================
+  // Test Case: POST /dispenser – create a new dispenser
+  // ================================================================
+  it('should create a dispenser', () => {
+    provider
+      .given('no existing dispensers')
+      .uponReceiving('a request to create a dispenser')
+      .withRequest({
+        method: 'POST',
+        path: '/api/v1/dispenser',
+        headers: {
+          Authorization: 'Basic YWRtaW46YWRtYXg=',
+          'Content-Type': 'application/json',
+        },
+        body: { flow_volume: 0.064 },
+      })
+      .willRespondWith({
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+        body: {
+          id: string('456e7890-abcd-1234-efgh-5678ijkl9012'),
+          flow_volume: decimal(0.064),
+        },
+      });
+
+    return provider.executeTest(async (mockServer) => {
+      const service = configureApiService(mockServer.url);
+      const tap = await lastValueFrom(service.createTap(0.064));
+      expect(tap.id).toBeDefined();
+      expect(tap.flow_volume).toBe(0.064);
+    });
+  });
+
+  // ================================================================
+  // Test Case: PUT /dispenser/{id}/status – open a tap
+  // ================================================================
+  it('should open a tap', () => {
+    const tapId = '123e4567-e89b-12d3-a456-426614174000';
+
+    provider
+      .given('a tap is closed')
+      .uponReceiving('a request to open a tap')
+      .withRequest({
+        method: 'PUT',
+        path: `/api/v1/dispenser/${tapId}/status`,
+        headers: { 'Content-Type': 'application/json' },
+        body: { status: 'open', updated_at: '2026-01-01T00:00:00Z' },
+      })
+      .willRespondWith({
+        status: 204,
+      });
+
+    return provider.executeTest(async (mockServer) => {
+      const service = configureApiService(mockServer.url);
+      await lastValueFrom(service.openTap(tapId, '2026-01-01T00:00:00Z'));
+    });
+  });
+
+  // ================================================================
+  // Test Case: GET /dispenser/{id}/spending – get spending report
+  // ================================================================
+  it('should get spending report', () => {
+    const tapId = '123e4567-e89b-12d3-a456-426614174000';
+
+    provider
+      .given('a tap has usage history')
+      .uponReceiving('a request for spending report')
+      .withRequest({
+        method: 'GET',
+        path: `/api/v1/dispenser/${tapId}/spending`,
+        headers: { Authorization: 'Basic YWRtaW46YWRtYXg=' },
+      })
+      .willRespondWith({
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+        body: {
+          amount: decimal(12.25),
+          usages: eachLike({
+            opened_at: regex(
+              '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d+Z',
+              '2026-01-01T00:00:00.000Z',
+            ),
+            closed_at: regex(
+              '\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d+Z',
+              '2026-01-01T00:05:00.000Z',
+            ),
+            flow_volume: decimal(0.064),
+            total_spent: decimal(3.92),
+          }),
+        },
+      });
+
+    return provider.executeTest(async (mockServer) => {
+      const service = configureApiService(mockServer.url);
+      const report = await lastValueFrom(service.getSpending(tapId));
+      expect(report.amount).toBeGreaterThan(0);
+    });
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/services/close-all-taps.service.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { ApiService } from '../api.service';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class CloseAllTapsService {
+  constructor(private api: ApiService) {}
+
+  async closeAllTaps(tapIds: string[]): Promise<void> {
+    if (!tapIds.length) {
+      return;
+    }
+
+    const timestamp = new Date().toISOString();
+    const closePromises = tapIds.map(tapId =>
+      firstValueFrom(this.api.closeTap(tapId, timestamp)).catch(error => {
+        console.warn(`Failed to close tap ${tapId}:`, error);
+        return null;
+      })
+    );
+
+    await Promise.allSettled(closePromises);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/services/open-tap-tracker.service.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { BehaviorSubject, Observable } from 'rxjs';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class OpenTapTrackerService {
+  private openTapIdsSubject = new BehaviorSubject<Set<string>>(new Set());
+  public openTapIds$: Observable<Set<string>> = this.openTapIdsSubject.asObservable();
+
+  constructor() {
+    window.addEventListener('beforeunload', () => {
+      if (this.hasOpenTaps()) {
+        this.sendCloseBeacons();
+      }
+    });
+  }
+
+  addTapId(id: string): void {
+    const current = this.openTapIdsSubject.value;
+    const updated = new Set(current);
+    updated.add(id);
+    this.openTapIdsSubject.next(updated);
+  }
+
+  removeTapId(id: string): void {
+    const current = this.openTapIdsSubject.value;
+    const updated = new Set(current);
+    updated.delete(id);
+    this.openTapIdsSubject.next(updated);
+  }
+
+  getOpenTapIds(): string[] {
+    return Array.from(this.openTapIdsSubject.value);
+  }
+
+  hasOpenTaps(): boolean {
+    return this.openTapIdsSubject.value.size > 0;
+  }
+
+  clear(): void {
+    this.openTapIdsSubject.next(new Set());
+  }
+
+  private sendCloseBeacons(): void {
+    const ids = this.getOpenTapIds();
+    const baseUrl = '/api/v1/dispenser';
+    ids.forEach(id => {
+      const payload = JSON.stringify({
+        status: 'close',
+        updated_at: new Date().toISOString()
+      });
+      navigator.sendBeacon(`${baseUrl}/${id}/status`, payload);
+    });
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/core/services/tracking-api.service.ts
+--------------------------------------------------------------------------------
+import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
+import { ApiService, Tap, SpendingReport } from '../api.service';
+import { OpenTapTrackerService } from './open-tap-tracker.service';
+
+@Injectable({
+  providedIn: 'root',
+})
+export class TrackingApiService {
+  constructor(
+    private originalApi: ApiService,
+    private tracker: OpenTapTrackerService,
+  ) {}
+
+  getTaps(): Observable<Tap[]> {
+    return this.originalApi.getTaps();
+  }
+
+  openTap(tapId: string, timestamp: string): Observable<void> {
+    const result = this.originalApi.openTap(tapId, timestamp);
+    result.subscribe({
+      next: () => this.tracker.addTapId(tapId),
+      error: () => {}, // do nothing on error
+    });
+    return result;
+  }
+
+  closeTap(tapId: string, timestamp: string): Observable<void> {
+    const result = this.originalApi.closeTap(tapId, timestamp);
+    result.subscribe({
+      next: () => this.tracker.removeTapId(tapId),
+      error: () => {},
+    });
+    return result;
+  }
+
+  createTap(flowVolume: number): Observable<Tap> {
+    return this.originalApi.createTap(flowVolume);
+  }
+
+  getSpending(tapId: string): Observable<SpendingReport> {
+    return this.originalApi.getSpending(tapId);
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/guards/can-deactivate-bar.guard.ts
+--------------------------------------------------------------------------------
+import { CanDeactivateFn } from '@angular/router';
+import { inject } from '@angular/core';
+import { OpenTapTrackerService } from '../core/services/open-tap-tracker.service';
+import { CloseAllTapsService } from '../core/services/close-all-taps.service';
+import { ConfirmModalService } from '../shared/confirm-modal/confirm-modal.service';
+
+export const canDeactivateBar: CanDeactivateFn<unknown> = async () => {
+  const tracker = inject(OpenTapTrackerService);
+  const closer = inject(CloseAllTapsService);
+  const modal = inject(ConfirmModalService);
+
+  if (tracker.hasOpenTaps()) {
+    const confirmed = await modal.open({
+      title: 'Leave bar?',
+      message: 'You have open taps. Close them before leaving?',
+      confirmButtonText: 'Close & Leave',
+      cancelButtonText: 'Stay'
+    });
+    if (confirmed) {
+      const openTapIds = tracker.getOpenTapIds();
+      await closer.closeAllTaps(openTapIds);
+    }
+    return confirmed;
+  }
+  return true;
+};
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/guards/can-deactivate-bar.guard.ts.bak
+--------------------------------------------------------------------------------
+import { CanDeactivateFn } from '@angular/router';
+import { inject } from '@angular/core';
+import { OpenTapTrackerService } from '../core/services/open-tap-tracker.service';
+import { CloseAllTapsService } from '../core/services/close-all-taps.service';
+
+export const canDeactivateBar: CanDeactivateFn<unknown> = async () => {
+  const tracker = inject(OpenTapTrackerService);
+  const closer = inject(CloseAllTapsService);
+
+  if (tracker.hasOpenTaps()) {
+    const userConfirmed = confirm('You have open taps. Close them before leaving?');
+    if (userConfirmed) {
+      const openTapIds = tracker.getOpenTapIds();
+      await closer.closeAllTaps(openTapIds);
+    }
+  }
+  return true;
+};
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/landing/landing.component.ts
+--------------------------------------------------------------------------------
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+
+@Component({
+  selector: 'app-landing',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  template: `
+    <div class="landing">
+      <div class="hero">
+        <h1>🍻 Beer Tap Dispenser</h1>
+        <p>Welcome to the festival self-service bar!</p>
+        <p class="tagline">Pour your own beer, track your consumption, and enjoy responsibly.</p>
+        <div class="buttons">
+          <a routerLink="/public" class="btn btn-primary">🎯 Go to Bar</a>
+          <a routerLink="/login" class="btn btn-secondary">🔐 Admin Login</a>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .landing {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 60vh;
+    }
+    .hero {
+      text-align: center;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(10px);
+      padding: 3rem 2rem;
+      border-radius: 2rem;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+      max-width: 600px;
+      width: 90%;
+      border: 1px solid rgba(255, 215, 0, 0.5);
+    }
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 1rem;
+      color: #2c3e2f;
+    }
+    p {
+      font-size: 1.2rem;
+      margin-bottom: 1rem;
+      color: #333;
+    }
+    .tagline {
+      font-size: 1rem;
+      color: #666;
+      margin-bottom: 2rem;
+    }
+    .buttons {
+      display: flex;
+      gap: 1rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-block;
+      padding: 0.75rem 1.5rem;
+      font-size: 1rem;
+      font-weight: bold;
+      text-decoration: none;
+      border-radius: 2rem;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, #f5a623, #e67e22);
+      color: white;
+      border: none;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    }
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+    }
+    .btn-secondary {
+      background: linear-gradient(135deg, #2c3e2f, #1e2a1e);
+      color: white;
+      border: none;
+      box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+    }
+    .btn-secondary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 15px rgba(0, 0, 0, 0.3);
+    }
+    @media (max-width: 480px) {
+      .hero {
+        padding: 2rem 1rem;
+      }
+      h1 {
+        font-size: 1.8rem;
+      }
+      .btn {
+        padding: 0.5rem 1rem;
+      }
+    }
+  `]
+})
+export class LandingComponent {}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/public/tap-list/tap-list.component.ts
+--------------------------------------------------------------------------------
+import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+import { ApiService, Tap } from '../../core/api.service';
+
+interface TapWithStatus extends Tap {
+  status: 'open' | 'close';
+  openedAt?: Date;
+  intervalId?: ReturnType<typeof setInterval>;  // FIX: Use correct type for browser setInterval
+  currentVolume?: number;
+}
+
+@Component({
+  selector: 'app-tap-list',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './tap-list.html',
+  styleUrls: ['./tap-list.css']
+})
+export class TapListComponent implements OnInit, OnDestroy {
+  taps: TapWithStatus[] = [];
+  loading = true;
+  error = '';
+  readonly VOLUME_LIMIT = 0.15;
+
+  constructor(private api: ApiService, private cdr: ChangeDetectorRef) {}
+
+  ngOnInit(): void {
+    this.loadTaps();
+  }
+
+  ngOnDestroy(): void {
+    this.taps.forEach(tap => {
+      if (tap.intervalId) clearInterval(tap.intervalId);
+    });
+  }
+
+  loadTaps(): void {
+    this.loading = true;
+    this.api.getTaps().subscribe({
+      next: (data) => {
+        console.log('Taps loaded:', data);
+        this.taps = data.map(tap => ({ ...tap, status: 'close' }));
+        this.loading = false;
+        this.cdr.detectChanges();
+      },
+      error: (err) => {
+        console.error(err);
+        this.error = 'Failed to load taps';
+        this.loading = false;
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  openTap(id: string): void {
+    const tap = this.taps.find(t => t.id === id);
+    if (!tap || tap.status === 'open') return;
+
+    const openedAt = new Date();
+    tap.status = 'open';
+    tap.openedAt = openedAt;
+    tap.currentVolume = 0;
+    this.cdr.detectChanges();
+
+    const intervalId = setInterval(() => {
+      if (tap.status !== 'open') {
+        if (tap.intervalId) clearInterval(tap.intervalId);
+        return;
+      }
+      const now = new Date();
+      const seconds = (now.getTime() - openedAt.getTime()) / 1000;
+      const volume = seconds * tap.flow_volume;
+      tap.currentVolume = volume;
+      this.cdr.detectChanges();
+
+      if (volume >= this.VOLUME_LIMIT) {
+        this.closeTap(id, true);
+      }
+    }, 100);
+    tap.intervalId = intervalId;
+
+    this.api.openTap(id, openedAt.toISOString()).subscribe({
+      error: (err) => {
+        if (err.status === 409) {
+          tap.status = 'open';
+        } else {
+          console.error('Open failed', err);
+          this.closeTapLocally(id);
+          alert('Failed to open tap');
+        }
+        this.cdr.detectChanges();
+      }
+    });
+  }
+
+  closeTap(id: string, auto = false): void {
+    const tap = this.taps.find(t => t.id === id);
+    if (!tap || tap.status === 'close') return;
+
+    this.closeTapLocally(id);
+    this.cdr.detectChanges();
+
+    this.api.closeTap(id, new Date().toISOString()).subscribe({
+      error: (err) => {
+        if (err.status === 409) {
+          // already closed, fine
+        } else {
+          console.error('Close failed', err);
+          if (!auto) alert('Failed to close tap');
+        }
+      }
+    });
+  }
+
+  private closeTapLocally(id: string): void {
+    const tap = this.taps.find(t => t.id === id);
+    if (!tap) return;
+    tap.status = 'close';
+    if (tap.intervalId) {
+      clearInterval(tap.intervalId);
+      tap.intervalId = undefined;
+    }
+    tap.openedAt = undefined;
+    tap.currentVolume = undefined;
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/public/tap-list/tap-list.css
+--------------------------------------------------------------------------------
+.container {
+  padding: 20px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: #007bff;
+  text-decoration: none;
+}
+
+.tap-card {
+  border: 1px solid #ccc;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 5px;
+  background: #f9f9f9;
+}
+
+.tap-info {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.status {
+  font-weight: bold;
+}
+
+.status.open {
+  color: green;
+}
+
+.status.closed {
+  color: red;
+}
+
+.volume {
+  font-size: 0.9em;
+  color: #555;
+}
+
+.actions button {
+  margin-right: 10px;
+}
+
+.error {
+  color: red;
+}
+
+.progress-bar {
+  width: 100%;
+  background-color: #e0e0e0;
+  border-radius: 5px;
+  margin-top: 8px;
+  height: 10px;
+}
+
+.progress-fill {
+  height: 10px;
+  background-color: #4caf50;
+  border-radius: 5px;
+  width: 0%;
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/public/tap-list/tap-list.html
+--------------------------------------------------------------------------------
+<div class="container">
+  <a routerLink="/" class="back-link">← Back to Home</a>
+  <h1>Beer Taps</h1>
+
+  <div *ngIf="loading">Loading...</div>
+  <div *ngIf="error" class="error">{{ error }}</div>
+
+  <div *ngFor="let tap of taps" class="tap-card">
+    <div class="tap-info">
+      <span><strong>ID:</strong> {{ tap.id.substring(0,8) }}...</span>
+      <span><strong>Flow:</strong> {{ tap.flow_volume }} L/s</span>
+      <span class="status" [class.open]="tap.status === 'open'" [class.closed]="tap.status === 'close'">
+        {{ tap.status === 'open' ? '🔓 OPEN' : '🔒 CLOSED' }}
+      </span>
+      <span *ngIf="tap.status === 'open'" class="volume">
+        Poured: {{ (tap.currentVolume || 0).toFixed(3) }} L / 0.15 L
+      </span>
+    </div>
+
+    <div class="actions">
+      <button (click)="openTap(tap.id)">Open</button>
+      <button (click)="closeTap(tap.id)">Close</button>
+    </div>
+
+    <div *ngIf="tap.status === 'open'" class="progress-bar">
+      <div class="progress-fill"
+           [style.width.%]="((tap.currentVolume || 0) / 0.15) * 100"></div>
+    </div>
+  </div>
+
+  <div *ngIf="!loading && taps.length === 0">No taps found.</div>
+</div>
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/public/tap-list/tap-list.spec.ts
+--------------------------------------------------------------------------------
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { TapListComponent } from './tap-list.component';
+
+describe('TapList', () => {
+  let component: TapListComponent;
+  let fixture: ComponentFixture<TapListComponent>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [TapListComponent],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(TapListComponent);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/confirm-modal/confirm-modal.component.ts
+--------------------------------------------------------------------------------
+import { Component, Input, Output, EventEmitter } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-confirm-modal',
+  standalone: true,
+  imports: [CommonModule],
+  template: `
+    <div class="modal-overlay" *ngIf="isVisible" (click)="onOverlayClick($event)">
+      <div class="modal-container">
+        <div class="modal-header">
+          <h3>{{ title }}</h3>
+        </div>
+        <div class="modal-body">
+          <p>{{ message }}</p>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-cancel" (click)="cancel()">{{ cancelButtonText }}</button>
+          <button class="btn-confirm" (click)="confirm()">{{ confirmButtonText }}</button>
+        </div>
+      </div>
+    </div>
+  `,
+  styles: [`
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.6);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 2000;
+      animation: fadeIn 0.2s ease-out;
+    }
+    .modal-container {
+      background: rgba(30, 30, 40, 0.95);
+      border-radius: 1rem;
+      padding: 1.5rem;
+      max-width: 400px;
+      width: 90%;
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.3);
+      border: 1px solid rgba(255, 215, 0, 0.4);
+      animation: slideUp 0.2s ease-out;
+    }
+    .modal-header h3 {
+      margin: 0 0 0.5rem 0;
+      color: #ffd700;
+      font-size: 1.4rem;
+    }
+    .modal-body p {
+      margin: 0 0 1.5rem 0;
+      color: #eee;
+      font-size: 1rem;
+      line-height: 1.4;
+    }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 1rem;
+    }
+    .btn-cancel, .btn-confirm {
+      padding: 0.6rem 1.2rem;
+      border: none;
+      border-radius: 2rem;
+      font-weight: bold;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.2s;
+    }
+    .btn-cancel {
+      background: #555;
+      color: white;
+    }
+    .btn-cancel:hover {
+      background: #666;
+      transform: scale(1.02);
+    }
+    .btn-confirm {
+      background: linear-gradient(135deg, #f5a623, #e67e22);
+      color: white;
+    }
+    .btn-confirm:hover {
+      background: linear-gradient(135deg, #e67e22, #d35400);
+      transform: scale(1.02);
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  `]
+})
+export class ConfirmModalComponent {
+  @Input() title = 'Confirm';
+  @Input() message = 'Are you sure?';
+  @Input() confirmButtonText = 'Yes';
+  @Input() cancelButtonText = 'No';
+
+  @Output() confirmEvent = new EventEmitter<void>();
+  @Output() cancelEvent = new EventEmitter<void>();
+
+  isVisible = false;
+
+  private resolvePromise: ((value: boolean) => void) | null = null;
+
+  show(): Promise<boolean> {
+    this.isVisible = true;
+    return new Promise((resolve) => {
+      this.resolvePromise = resolve;
+    });
+  }
+
+  confirm() {
+    this.isVisible = false;
+    if (this.resolvePromise) this.resolvePromise(true);
+    this.confirmEvent.emit();
+  }
+
+  cancel() {
+    this.isVisible = false;
+    if (this.resolvePromise) this.resolvePromise(false);
+    this.cancelEvent.emit();
+  }
+
+  onOverlayClick(event: MouseEvent) {
+    // Close only if clicking exactly on the overlay (not modal container)
+    if (event.target === event.currentTarget) {
+      this.cancel();
+    }
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/confirm-modal/confirm-modal.service.ts
+--------------------------------------------------------------------------------
+import { Injectable, ApplicationRef, createComponent, EnvironmentInjector } from '@angular/core';
+import { ConfirmModalComponent } from './confirm-modal.component';
+
+@Injectable({
+  providedIn: 'root'
+})
+export class ConfirmModalService {
+  private modalComponent: ConfirmModalComponent | null = null;
+
+  constructor(private appRef: ApplicationRef, private injector: EnvironmentInjector) {}
+
+  async open(options: {
+    title?: string;
+    message: string;
+    confirmButtonText?: string;
+    cancelButtonText?: string;
+  }): Promise<boolean> {
+    // If a modal is already open, close it first (should not happen)
+    if (this.modalComponent) {
+      this.modalComponent.cancel();
+      this.modalComponent = null;
+    }
+
+    // Dynamically create the modal component
+    const componentRef = createComponent(ConfirmModalComponent, {
+      environmentInjector: this.injector,
+    });
+
+    // Set inputs
+    componentRef.instance.title = options.title || 'Confirm';
+    componentRef.instance.message = options.message;
+    componentRef.instance.confirmButtonText = options.confirmButtonText || 'OK';
+    componentRef.instance.cancelButtonText = options.cancelButtonText || 'Cancel';
+
+    // Attach to DOM
+    document.body.appendChild(componentRef.location.nativeElement);
+    this.appRef.attachView(componentRef.hostView);
+
+    this.modalComponent = componentRef.instance;
+
+    const result = await componentRef.instance.show();
+
+    // Clean up
+    componentRef.destroy();
+    this.modalComponent = null;
+
+    return result;
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/footer/footer.css
+--------------------------------------------------------------------------------
+.footer {
+  background: rgba(0, 0, 0, 0.9);
+  backdrop-filter: blur(8px);
+  color: #ccc;
+  padding: 2rem 0 1rem;
+  margin-top: 3rem;
+  border-top: 1px solid rgba(255, 215, 0, 0.3);
+}
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
+.footer-content {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2rem;
+}
+.footer-section {
+  flex: 1;
+  min-width: 180px;
+}
+.footer-section h4 {
+  color: #ffd700;
+  margin-bottom: 1rem;
+}
+.footer-section ul {
+  list-style: none;
+  padding: 0;
+}
+.footer-section li {
+  margin-bottom: 0.5rem;
+}
+.footer-section a {
+  color: #ccc;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.footer-section a:hover {
+  color: #ffd700;
+}
+.footer-section a.inactive {
+  cursor: default;
+  opacity: 0.7;
+}
+.footer-section a.inactive:hover {
+  color: #ccc;
+}
+.footer-bottom {
+  text-align: center;
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  font-size: 0.85rem;
+}
+@media (max-width: 768px) {
+  .footer-content {
+    flex-direction: column;
+    text-align: center;
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/footer/footer.html
+--------------------------------------------------------------------------------
+<footer class="footer">
+  <div class="container">
+    <div class="footer-content">
+      <div class="footer-section">
+        <h4>Festival Tap</h4>
+        <p>Self-service beer dispenser system for music festivals.</p>
+      </div>
+      <div class="footer-section">
+        <h4>Quick Links</h4>
+        <ul>
+          <li><a href="javascript:void(0)" class="inactive">Contact Us</a></li>
+          <li><a href="javascript:void(0)" class="inactive">About Us</a></li>
+          <li><a href="javascript:void(0)" class="inactive">Privacy Policy</a></li>
+          <li><a href="javascript:void(0)" class="inactive">Terms of Service</a></li>
+        </ul>
+      </div>
+      <div class="footer-section">
+        <h4>Contact</h4>
+        <p>📧 info@festival-tap.com</p>
+        <p>📞 +1 (555) 123-4567</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>&copy; 2026 Festival Tap. All rights reserved.</p>
+    </div>
+  </div>
+</footer>
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/footer/footer.spec.ts
+--------------------------------------------------------------------------------
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { Footer } from './footer';
+
+describe('Footer', () => {
+  let component: Footer;
+  let fixture: ComponentFixture<Footer>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [Footer],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(Footer);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/footer/footer.ts
+--------------------------------------------------------------------------------
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+
+@Component({
+  selector: 'app-footer',
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: './footer.html',
+  styleUrl: './footer.css',
+})
+export class Footer {}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/header/header.css
+--------------------------------------------------------------------------------
+.header {
+  background: rgba(0, 0, 0, 0.85);
+  backdrop-filter: blur(8px);
+  color: white;
+  padding: 1rem 0;
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  border-bottom: 1px solid rgba(255, 215, 0, 0.3);
+}
+.container {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.logo a {
+  font-size: 1.5rem;
+  font-weight: bold;
+  color: #ffd700;
+  text-decoration: none;
+  letter-spacing: 1px;
+}
+.logo a:hover {
+  color: #ffed4a;
+}
+.nav-links {
+  display: flex;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+}
+.nav-links a {
+  color: white;
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+.nav-links a:hover {
+  color: #ffd700;
+}
+.nav-links a.inactive {
+  cursor: default;
+  opacity: 0.7;
+}
+.nav-links a.inactive:hover {
+  color: white;
+}
+@media (max-width: 768px) {
+  .container {
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .nav-links {
+    gap: 1rem;
+  }
+}
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/header/header.html
+--------------------------------------------------------------------------------
+<header class="header">
+  <div class="container">
+    <div class="logo">
+      <a routerLink="/">🍻 Beer Tap Dispenser</a>
+    </div>
+    <nav class="nav-links">
+      <a routerLink="/public">Bar</a>
+      <a routerLink="/login">Admin</a>
+      <a href="javascript:void(0)" class="inactive">Contact</a>
+      <a href="javascript:void(0)" class="inactive">About Us</a>
+      <a href="javascript:void(0)" class="inactive">Help</a>
+    </nav>
+  </div>
+</header>
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/header/header.spec.ts
+--------------------------------------------------------------------------------
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+
+import { Header } from './header';
+
+describe('Header', () => {
+  let component: Header;
+  let fixture: ComponentFixture<Header>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [Header],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(Header);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it('should create', () => {
+    expect(component).toBeTruthy();
+  });
+});
+
+
+--------------------------------------------------------------------------------
+FILE: src/app/shared/header/header.ts
+--------------------------------------------------------------------------------
+import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { RouterLink } from '@angular/router';
+
+@Component({
+  selector: 'app-header',
+  standalone: true,
+  imports: [CommonModule, RouterLink],
+  templateUrl: './header.html',
+  styleUrl: './header.css',
+})
+export class Header {}
+
+
+--------------------------------------------------------------------------------
+FILE: src/index.html
+--------------------------------------------------------------------------------
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>BeerTapUi</title>
+  <base href="/">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+</head>
+<body>
+  <app-root></app-root>
+</body>
+</html>
+
+
+--------------------------------------------------------------------------------
+FILE: src/main.ts
+--------------------------------------------------------------------------------
+import { bootstrapApplication } from '@angular/platform-browser';
+import { appConfig } from './app/app.config';
+import { AppComponent } from './app/app.component';
+
+bootstrapApplication(AppComponent, appConfig)
+  .catch((err) => console.error(err));
+
+
+--------------------------------------------------------------------------------
+FILE: src/styles.css
+--------------------------------------------------------------------------------
+/* Global styles */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #f5a623 0%, #f5e6b3 50%, #d4a373 100%);
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  position: relative;
+}
+
+/* Subtle beer bubbles animation */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background-image: radial-gradient(circle at 10% 20%, rgba(255,255,200,0.15) 2%, transparent 2.5%);
+  background-size: 40px 40px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Ensure content sits above background */
+app-root {
+  display: block;
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Make main content take available space */
+router-outlet + * {
+  flex: 1;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f1f1;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb {
+  background: #ffd700;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #e6b800;
+}
+
+
+--------------------------------------------------------------------------------
+FILE: tsconfig.app.json
+--------------------------------------------------------------------------------
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/app",
+    "types": []
+  },
+  "include": [
+    "src/**/*.ts"
+  ],
+  "exclude": [
+    "src/**/*.spec.ts"
+  ]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: tsconfig.json
+--------------------------------------------------------------------------------
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "compileOnSave": false,
+  "compilerOptions": {
+    "strict": true,
+    "noImplicitOverride": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "experimentalDecorators": true,
+    "importHelpers": true,
+    "target": "ES2022",
+    "module": "preserve"
+  },
+  "angularCompilerOptions": {
+    "enableI18nLegacyMessageIdFormat": false,
+    "strictInjectionParameters": true,
+    "strictInputAccessModifiers": true,
+    "strictTemplates": true
+  },
+  "files": [],
+  "references": [
+    {
+      "path": "./tsconfig.app.json"
+    },
+    {
+      "path": "./tsconfig.spec.json"
+    }
+  ]
+}
+
+
+--------------------------------------------------------------------------------
+FILE: tsconfig.spec.json
+--------------------------------------------------------------------------------
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec",
+    "types": [
+      "vitest/globals"
+    ]
+  },
+  "include": [
+    "src/**/*.d.ts",
+    "src/**/*.spec.ts"
+  ]
+}
+
+

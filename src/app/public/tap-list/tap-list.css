@@ -1,0 +1,68 @@
+.container {
+  padding: 20px;
+  max-width: 800px;
+  margin: 0 auto;
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 20px;
+  color: #007bff;
+  text-decoration: none;
+}
+
+.tap-card {
+  border: 1px solid #ccc;
+  padding: 10px;
+  margin: 10px 0;
+  border-radius: 5px;
+  background: #f9f9f9;
+}
+
+.tap-info {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.status {
+  font-weight: bold;
+}
+
+.status.open {
+  color: green;
+}
+
+.status.closed {
+  color: red;
+}
+
+.volume {
+  font-size: 0.9em;
+  color: #555;
+}
+
+.actions button {
+  margin-right: 10px;
+}
+
+.error {
+  color: red;
+}
+
+.progress-bar {
+  width: 100%;
+  background-color: #e0e0e0;
+  border-radius: 5px;
+  margin-top: 8px;
+  height: 10px;
+}
+
+.progress-fill {
+  height: 10px;
+  background-color: #4caf50;
+  border-radius: 5px;
+  width: 0%;
+}

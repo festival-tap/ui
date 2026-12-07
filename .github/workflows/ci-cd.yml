@@ -1,0 +1,112 @@
+# ============================================================================
+# WORKFLOW SPECIFICATION – Beer Tap UI CI/CD (.github/workflows/ci-cd.yml)
+# ============================================================================
+#
+# PURPOSE:
+#   Validate TypeScript types, run headless unit tests, build the production
+#   Angular bundle, and run autonomous Playwright E2E tests against the app.
+#
+# TARGET REPOSITORY & RUNTIME:
+#   - Repo path: ui/ (Angular SPA for festival-tap)
+#   - Node.js: >= 22 (npm ci with lockfile cache)
+#   - Runner: ubuntu-latest
+#
+# TRIGGERS:
+#   - push to main
+#   - pull_request targeting main
+#
+# PIPELINE STAGES:
+#   1. unit-and-build:
+#        - Checkout & setup Node 22 + npm cache
+#        - Install dependencies (`npm ci`)
+#        - Type-check (`npx tsc --noEmit`)
+#        - Run unit tests (`npm run test:ci`)
+#        - Build production bundle (`npm run build:prod`)
+#        - Upload `dist/beer-tap-ui/browser` artifact (`beer-tap-ui-dist`)
+#   2. e2e-playwright (depends on unit-and-build):
+#        - Checkout & setup Node 22 + npm cache
+#        - Install dependencies (`npm ci`) & Playwright browsers (`npx playwright install --with-deps`)
+#        - Run E2E tests (`npm run e2e`, starting `webServer` via `playwright.config.ts`)
+#        - Upload `playwright-report/` artifact on completion (`if: always()`)
+#
+# RUNTIME CONFIG & DEPLOYMENT NOTE:
+#   - API base URL is resolved at runtime via `public/config.json` and
+#     `AppRuntimeConfigService` (with fallback to `/api/v1`), allowing the
+#     built `beer-tap-ui-dist` artifact to be deployed to S3/CloudFront without
+#     rebuilding.
+# ============================================================================
+
+name: UI CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-and-build:
+    name: Typecheck, Unit Tests & Production Build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npx tsc --noEmit
+
+      - name: Run unit tests (ChromeHeadless)
+        run: npm run test:ci
+
+      - name: Build production bundle
+        run: npm run build:prod
+
+      - name: Upload production dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: beer-tap-ui-dist
+          path: dist/beer-tap-ui/browser
+          retention-days: 7
+
+  e2e-playwright:
+    name: Playwright E2E Tests
+    runs-on: ubuntu-latest
+    needs: unit-and-build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright browsers & OS dependencies
+        run: npx playwright install --with-deps
+
+      - name: Run Playwright E2E tests
+        run: npm run e2e
+
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7

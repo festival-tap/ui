@@ -4,8 +4,9 @@
 #
 # PURPOSE:
 #   Validate TypeScript types, run headless unit tests, build the production
-#   Angular bundle, run autonomous Playwright E2E tests against the app, and
-#   deploy the built bundle to GitHub Pages on pushes to `main`.
+#   Angular bundle with `--base-href /ui/`, run autonomous Playwright E2E
+#   tests against the app, and deploy the built bundle to GitHub Pages on
+#   pushes to `main`.
 #
 # TARGET REPOSITORY & RUNTIME:
 #   - Repo path: ui/ (Angular SPA for festival-tap)
@@ -22,7 +23,7 @@
 #        - Install dependencies (`npm ci`)
 #        - Type-check (`npx tsc --noEmit`)
 #        - Run unit tests (`npm run test:ci`)
-#        - Build production bundle (`npm run build:prod`)
+#        - Build production bundle with `--base-href /ui/` (`npm run build:prod -- --base-href /ui/`)
 #        - Upload `dist/beer-tap-ui/browser` artifact (`beer-tap-ui-dist`, `actions/upload-artifact@v5`)
 #   2. e2e-playwright (depends on unit-and-build):
 #        - Checkout & setup Node 22 + npm cache
@@ -77,7 +78,7 @@ jobs:
         run: npm run test:ci
 
       - name: Build production bundle
-        run: npm run build:prod
+        run: npm run build:prod -- --base-href /ui/
 
       - name: Upload production dist artifact
         uses: actions/upload-artifact@v5

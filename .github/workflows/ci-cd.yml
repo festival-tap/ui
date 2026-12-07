@@ -4,7 +4,8 @@
 #
 # PURPOSE:
 #   Validate TypeScript types, run headless unit tests, build the production
-#   Angular bundle, and run autonomous Playwright E2E tests against the app.
+#   Angular bundle, run autonomous Playwright E2E tests against the app, and
+#   deploy the built bundle to GitHub Pages on pushes to `main`.
 #
 # TARGET REPOSITORY & RUNTIME:
 #   - Repo path: ui/ (Angular SPA for festival-tap)
@@ -22,18 +23,23 @@
 #        - Type-check (`npx tsc --noEmit`)
 #        - Run unit tests (`npm run test:ci`)
 #        - Build production bundle (`npm run build:prod`)
-#        - Upload `dist/beer-tap-ui/browser` artifact (`beer-tap-ui-dist`)
+#        - Upload `dist/beer-tap-ui/browser` artifact (`beer-tap-ui-dist`, `actions/upload-artifact@v5`)
 #   2. e2e-playwright (depends on unit-and-build):
 #        - Checkout & setup Node 22 + npm cache
 #        - Install dependencies (`npm ci`) & Playwright browsers (`npx playwright install --with-deps`)
 #        - Run E2E tests (`npm run e2e`, starting `webServer` via `playwright.config.ts`)
-#        - Upload `playwright-report/` artifact on completion (`if: always()`)
+#        - Upload `playwright-report/` artifact on completion (`if: always()`, `actions/upload-artifact@v5`)
+#   3. deploy-pages (push to `main`, depends on unit-and-build):
+#        - Download `beer-tap-ui-dist` artifact (`actions/download-artifact@v5`)
+#        - Configure GitHub Pages (`actions/configure-pages@v5`)
+#        - Upload Pages artifact (`actions/upload-pages-artifact@v5`)
+#        - Deploy to GitHub Pages (`actions/deploy-pages@v5`)
 #
 # RUNTIME CONFIG & DEPLOYMENT NOTE:
 #   - API base URL is resolved at runtime via `public/config.json` and
 #     `AppRuntimeConfigService` (with fallback to `/api/v1`), allowing the
-#     built `beer-tap-ui-dist` artifact to be deployed to S3/CloudFront without
-#     rebuilding.
+#     built `beer-tap-ui-dist` artifact to be deployed to GitHub Pages or
+#     S3/CloudFront without rebuilding.
 # ============================================================================
 
 name: UI CI/CD
@@ -74,7 +80,7 @@ jobs:
         run: npm run build:prod
 
       - name: Upload production dist artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: beer-tap-ui-dist
           path: dist/beer-tap-ui/browser
@@ -105,8 +111,39 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  deploy-pages:
+    name: Deploy to GitHub Pages
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: unit-and-build
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download production dist artifact
+        uses: actions/download-artifact@v5
+        with:
+          name: beer-tap-ui-dist
+          path: dist/beer-tap-ui/browser
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/beer-tap-ui/browser
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

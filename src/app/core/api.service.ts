@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { AppRuntimeConfigService } from './app-runtime-config.service';
 
 export interface Tap {
   id: string;
@@ -21,9 +22,14 @@ export interface SpendingReport {
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
-  private baseUrl = '/api/v1';
+  constructor(
+    private http: HttpClient,
+    private runtimeConfig: AppRuntimeConfigService,
+  ) {}
 
-  constructor(private http: HttpClient) {}
+  private get baseUrl(): string {
+    return this.runtimeConfig.apiBaseUrl;
+  }
 
   getTaps(): Observable<Tap[]> {
     return this.http.get<Tap[]>(`${this.baseUrl}/dispenser`);
@@ -32,14 +38,14 @@ export class ApiService {
   openTap(tapId: string, timestamp: string): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/dispenser/${tapId}/status`, {
       status: 'open',
-      updated_at: timestamp
+      updated_at: timestamp,
     });
   }
 
   closeTap(tapId: string, timestamp: string): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/dispenser/${tapId}/status`, {
       status: 'close',
-      updated_at: timestamp
+      updated_at: timestamp,
     });
   }
 

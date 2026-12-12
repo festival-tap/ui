@@ -1,19 +1,22 @@
-import { Injectable } from '@angular/core';
+import { Injectable, Optional } from '@angular/core';
 import { BehaviorSubject, Observable } from 'rxjs';
+import { AppRuntimeConfigService } from '../app-runtime-config.service';
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class OpenTapTrackerService {
   private openTapIdsSubject = new BehaviorSubject<Set<string>>(new Set());
   public openTapIds$: Observable<Set<string>> = this.openTapIdsSubject.asObservable();
 
-  constructor() {
-    window.addEventListener('beforeunload', () => {
-      if (this.hasOpenTaps()) {
-        this.sendCloseBeacons();
-      }
-    });
+  constructor(@Optional() private runtimeConfig?: AppRuntimeConfigService) {
+    if (typeof window !== 'undefined') {
+      window.addEventListener('beforeunload', () => {
+        if (this.hasOpenTaps()) {
+          this.sendCloseBeacons();
+        }
+      });
+    }
   }
 
   addTapId(id: string): void {
@@ -44,11 +47,12 @@ export class OpenTapTrackerService {
 
   private sendCloseBeacons(): void {
     const ids = this.getOpenTapIds();
-    const baseUrl = '/api/v1/dispenser';
-    ids.forEach(id => {
+    const apiBase = this.runtimeConfig?.apiBaseUrl ?? '/api/v1';
+    const baseUrl = `${apiBase}/dispenser`;
+    ids.forEach((id) => {
       const payload = JSON.stringify({
         status: 'close',
-        updated_at: new Date().toISOString()
+        updated_at: new Date().toISOString(),
       });
       navigator.sendBeacon(`${baseUrl}/${id}/status`, payload);
     });

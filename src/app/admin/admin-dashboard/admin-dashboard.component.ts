@@ -36,18 +36,19 @@ import { Router } from '@angular/router';
         <h3>Spending Report for Tap {{ selectedTapId.substring(0, 8) }}...</h3>
         <p>Total amount: {{ selectedReport.amount | currency: 'EUR' }}</p>
         <table border="1">
-          <thead>
-            <tr>
-              <th>Opened</th>
-              <th>Closed</th>
-              <th>Volume (L)</th>
-              <th>Spent</th>
-            </tr>
-          </thead>
+<thead>
+  <tr>
+    <th>Opened</th>
+    <th>Closed</th>
+    <th>Volume (L)</th>
+    <th>Unit Price</th>
+    <th>Spent</th>
+  </tr>
+</thead>
 <tbody>
   <tr *ngFor="let usage of selectedReport.usages">
-    <td>{{ usage.opened_at | date: 'short' }}</td>
-    <td>{{ usage.closed_at | date: 'short' }}</td>
+    <td>{{ usage.opened_at | date: 'medium' }}</td>
+    <td>{{ usage.closed_at | date: 'medium' }}</td>
     <td>{{ (usage.volume_dispensed ?? usage.volumeDispensed ?? 0) | number: '1.3-6' }}</td>
     <td>{{ (usage.beer_price ?? usage.beerPrice ?? 0) | currency: 'EUR' }}/L</td>
     <td>{{ (usage.total_price ?? usage.totalPrice ?? usage.total_spent ?? usage.totalSpent ?? 0) | currency: 'EUR' }}</td>

@@ -12,7 +12,10 @@ export interface Usage {
   opened_at: string;
   closed_at: string | null;
   flow_volume: number;
-  total_spent: number;
+  volume_dispensed?: number;
+  volumeDispensed?: number;
+  total_spent?: number;
+  totalSpent?: number;
 }
 
 export interface SpendingReport {

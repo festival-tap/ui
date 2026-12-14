@@ -44,14 +44,14 @@ import { Router } from '@angular/router';
               <th>Spent</th>
             </tr>
           </thead>
-          <tbody>
-            <tr *ngFor="let usage of selectedReport.usages">
-              <td>{{ usage.opened_at | date: 'short' }}</td>
-              <td>{{ usage.closed_at | date: 'short' }}</td>
-              <td>{{ usage.flow_volume | number: '1.6-6' }}</td>
-              <td>{{ usage.total_spent | currency: 'EUR' }}</td>
-            </tr>
-          </tbody>
+<tbody>
+  <tr *ngFor="let usage of selectedReport.usages">
+    <td>{{ usage.opened_at | date: 'short' }}</td>
+    <td>{{ usage.closed_at | date: 'short' }}</td>
+    <td>{{ (usage.volume_dispensed ?? usage.volumeDispensed ?? 0) | number: '1.6-6' }}</td>
+    <td>{{ (usage.total_spent ?? usage.totalSpent ?? 0) | currency: 'EUR' }}</td>
+  </tr>
+</tbody>
         </table>
         <button (click)="selectedReport = null">Close</button>
       </div>

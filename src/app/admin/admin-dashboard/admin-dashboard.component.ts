@@ -48,8 +48,9 @@ import { Router } from '@angular/router';
   <tr *ngFor="let usage of selectedReport.usages">
     <td>{{ usage.opened_at | date: 'short' }}</td>
     <td>{{ usage.closed_at | date: 'short' }}</td>
-    <td>{{ (usage.volume_dispensed ?? usage.volumeDispensed ?? 0) | number: '1.6-6' }}</td>
-    <td>{{ (usage.total_spent ?? usage.totalSpent ?? 0) | currency: 'EUR' }}</td>
+    <td>{{ (usage.volume_dispensed ?? usage.volumeDispensed ?? 0) | number: '1.3-6' }}</td>
+    <td>{{ (usage.beer_price ?? usage.beerPrice ?? 0) | currency: 'EUR' }}/L</td>
+    <td>{{ (usage.total_price ?? usage.totalPrice ?? usage.total_spent ?? usage.totalSpent ?? 0) | currency: 'EUR' }}</td>
   </tr>
 </tbody>
         </table>

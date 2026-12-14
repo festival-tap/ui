@@ -16,6 +16,10 @@ export interface Usage {
   volumeDispensed?: number;
   total_spent?: number;
   totalSpent?: number;
+  beer_price?: number;
+  beerPrice?: number;
+  total_price?: number;
+  totalPrice?: number;
 }
 
 export interface SpendingReport {
